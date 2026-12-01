@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
 import type { ExamDto, ReviewDto } from '../../../../packages/shared/src';
 import { api } from '../api';
+import { AudioPlayer } from '../AudioPlayer';
 import * as storage from '../storage';
 import { ActionButton, styles } from '../ui';
 
@@ -138,7 +139,9 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
           <View key={p} style={styles.gap}>
             <View style={styles.card}>
               <Text style={styles.cardTitle}>{passage.title}</Text>
-              <Text style={styles.passage} selectable>{passage.text}</Text>
+              {passage.audioUrl ? (
+                <AudioPlayer url={passage.audioUrl} maxPlays={exam.maxPlays} countKey={exam.maxPlays ? `${draftKey}.plays${p}` : undefined} />
+              ) : <Text style={styles.passage} selectable>{passage.text}</Text>}
             </View>
             {passage.questions.map((question, q) => {
               const index = offsets[p] + q;

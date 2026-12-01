@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, Text, View } from 'react-native';
 import type { ReviewDto } from '../../../../packages/shared/src';
 import { api } from '../api';
+import { AudioPlayer } from '../AudioPlayer';
 import { ActionButton, styles } from '../ui';
 
 export function ReviewScreen(props: { path: string; initial: ReviewDto | null; onBack: () => void }) {
@@ -56,6 +57,13 @@ export function ReviewScreen(props: { path: string; initial: ReviewDto | null; o
           </Text>
         </View>
       ) : null}
+      {review.listening?.map((part, i) => (
+        <View key={`audio${i}`} style={styles.card}>
+          <Text style={styles.cardTitle}>{part.title}</Text>
+          <AudioPlayer url={part.audioUrl} />
+          {part.transcript ? <Text style={styles.passage} selectable>{part.transcript}</Text> : null}
+        </View>
+      ))}
       {review.questions.map((q, i) => {
         const ok = q.chosen === q.answer;
         return (

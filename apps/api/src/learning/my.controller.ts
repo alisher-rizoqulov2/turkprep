@@ -9,7 +9,8 @@ import { Actor, CurrentActor, Roles } from '../auth/decorators';
 import { Assignment, Attempt, GroupStudent, Test } from '../entities/learning.entities';
 import { AnswersBody, parseAnswers } from './answers';
 import { answersHidden, stateOf } from './progress';
-import { questionsOf, scoreOf, toExam, toReview } from './scoring';
+import { MediaSigner } from './media-signer';
+import { questionsOf, scoreOf, skillOf, toExam, toReview } from './scoring';
 
 /** Vaqt tugaganda yuborilgan javob tarmoqda kechikishi mumkin */
 const GRACE_MS = 60_000;
@@ -17,10 +18,12 @@ const GRACE_MS = 60_000;
 const endsAt = (attempt: Attempt, test: Test) => attempt.startedAt.getTime() + test.durationMin * 60_000;
 
 /** Imtihon ochiq turganda faqat ball ko'rinadi, savol va javoblar yuborilmaydi */
-function reviewFor(item: Assignment, test: Test, answers: (number | null)[], score: number, isLate: boolean): ReviewDto {
-  const review = toReview(test.content, answers, score, isLate);
+function reviewFor(
+  item: Assignment, test: Test, answers: (number | null)[], score: number, isLate: boolean, signer: MediaSigner,
+): ReviewDto {
+  const review = toReview(test.content, answers, score, isLate, signer.url);
   return answersHidden(item)
-    ? { ...review, questions: [], hiddenUntil: item.dueAt!.toISOString() }
+    ? { ...review, questions: [], listening: undefined, hiddenUntil: item.dueAt!.toISOString() }
     : review;
 }
 
@@ -28,7 +31,10 @@ function reviewFor(item: Assignment, test: Test, answers: (number | null)[], sco
 @Roles('student')
 @Controller('my/assignments')
 export class MyController {
-  constructor(@InjectDataSource() private readonly db: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly signer: MediaSigner,
+  ) {}
 
   private async myGroupIds(actor: Actor): Promise<string[]> {
     const rows = await this.db.getRepository(GroupStudent).findBy({ studentId: actor.user.id });
@@ -65,6 +71,7 @@ export class MyController {
         opensAt: a.opensAt?.toISOString() ?? null,
         isUpcoming: stateOf(a) === 'scheduled',
         title: test.title,
+        skill: skillOf(test.content),
         level: test.level,
         durationMin: test.durationMin,
         questionCount: questionsOf(test.content).length,
@@ -92,7 +99,8 @@ export class MyController {
     }
     if (attempt.submittedAt) throw new ConflictException('Bu test allaqachon topshirilgan');
     const secondsLeft = Math.max(0, Math.floor((endsAt(attempt, test) - Date.now()) / 1000));
-    return toExam(test.title, secondsLeft, test.content);
+    // Imtihonda audio ikki marta eshitiladi, uy vazifasida cheklovsiz
+    return toExam(test.title, secondsLeft, test.content, this.signer.url, item.kind === 'exam' ? 2 : null);
   }
 
   @Post(':id/submit') @HttpCode(200)
@@ -114,7 +122,7 @@ export class MyController {
       const now = new Date();
       const isLate = now.getTime() > endsAt(attempt, test) + GRACE_MS;
       await em.update(Attempt, attempt.id, { answers, score, total, submittedAt: now, isLate });
-      return reviewFor(item, test, answers, score, isLate);
+      return reviewFor(item, test, answers, score, isLate, this.signer);
     });
   }
 
@@ -123,6 +131,6 @@ export class MyController {
     const { item, test } = await this.find(actor, id);
     const attempt = await this.db.getRepository(Attempt).findOneBy({ assignmentId: id, studentId: actor.user.id });
     if (!attempt?.submittedAt) throw new NotFoundException('Natija hali yo\'q');
-    return reviewFor(item, test, attempt.answers!, attempt.score!, attempt.isLate);
+    return reviewFor(item, test, attempt.answers!, attempt.score!, attempt.isLate, this.signer);
   }
 }

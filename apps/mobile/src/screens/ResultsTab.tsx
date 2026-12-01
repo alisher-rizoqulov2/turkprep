@@ -46,15 +46,21 @@ function Analytics({ data }: { data: OverviewDto }) {
 
       <View style={ui.card}>
         <Text style={ui.cardTitle}>Ko'nikmalar</Text>
-        {SKILLS.slice(0, 4).map((s) => (
-          <View key={s.id} style={{ gap: 5 }}>
-            <View style={styles.between}>
-              <Text style={styles.skill}>{s.label}</Text>
-              <Text style={ui.muted}>{!s.ready ? 'tez kunda' : average === null ? '—' : `${average}%`}</Text>
+        {SKILLS.slice(0, 4).map((s) => {
+          // So'nggi 50 ta natija bo'yicha
+          const own = data.history.filter((h) => h.skill === s.id);
+          const total = own.reduce((n, h) => n + h.total, 0);
+          const value = total ? Math.round((own.reduce((n, h) => n + h.score, 0) / total) * 100) : null;
+          return (
+            <View key={s.id} style={{ gap: 5 }}>
+              <View style={styles.between}>
+                <Text style={styles.skill}>{s.label}</Text>
+                <Text style={ui.muted}>{!s.ready ? 'tez kunda' : value === null ? '—' : `${value}%`}</Text>
+              </View>
+              <Bar percent={value ?? 0} color={s.tint} />
             </View>
-            <Bar percent={s.ready ? average ?? 0 : 0} color={s.tint} />
-          </View>
-        ))}
+          );
+        })}
       </View>
 
       <View style={ui.card}>
@@ -108,10 +114,11 @@ export function ResultsTab({ open }: { open: Open }) {
         <Empty icon="clipboard-outline" title="Hali natija yo'q" text="Mashqlar bo'limidan birinchi testni ishlang." />
       ) : data.history.map((h, i) => {
         const value = Math.round((h.score / h.total) * 100);
+        const look = SKILLS.find((s) => s.id === h.skill)!;
         return (
           <Pressable key={i} style={ui.card} onPress={() => open({ kind: h.kind, id: h.refId, done: true })} accessibilityRole="button">
             <View style={ui.row}>
-              <IconBubble name="book-outline" tint={colors.blue} background={colors.blueSoft} />
+              <IconBubble name={look.icon} tint={look.tint} background={look.soft} />
               <View style={[ui.flex, { gap: 3 }]}>
                 <Text style={ui.cardTitle}>{h.title}</Text>
                 <Text style={ui.muted}>{h.level} · {formatDate(h.submittedAt)}</Text>

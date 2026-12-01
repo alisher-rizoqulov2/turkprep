@@ -18,11 +18,12 @@ const STATUS: Record<PracticeStatus, { label: string; tone: 'plain' | 'green' | 
 function TestCard({ item, open }: { item: PracticeItemDto; open: Open }) {
   const locked = item.status === 'locked';
   const status = STATUS[item.status];
+  const look = SKILLS.find((s) => s.id === item.skill)!;
   const start = () => open({ kind: 'practice', id: item.testId, done: false });
   return (
     <View style={ui.card}>
       <View style={ui.row}>
-        <IconBubble name={locked ? 'lock-closed-outline' : 'book-outline'} tint={locked ? colors.muted : colors.blue} background={locked ? '#eef0f6' : colors.blueSoft} />
+        <IconBubble name={locked ? 'lock-closed-outline' : look.icon} tint={locked ? colors.muted : look.tint} background={locked ? '#eef0f6' : look.soft} />
         <View style={[ui.flex, { gap: 3 }]}>
           <Text style={ui.cardTitle}>{item.title}</Text>
           <Text style={ui.muted}>{item.level} · {item.questionCount} savol · {item.durationMin} daqiqa</Text>
@@ -59,8 +60,9 @@ export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => vo
   const [filter, setFilter] = useState<Filter>('all');
   const [level, setLevel] = useState('all');
   const skill = SKILLS.find((s) => s.id === props.skill)!;
-  const levels = [...new Set((data ?? []).map((t) => t.level))].sort();
-  const shown = (data ?? [])
+  const ofSkill = (data ?? []).filter((t) => t.skill === props.skill);
+  const levels = [...new Set(ofSkill.map((t) => t.level))].sort();
+  const shown = ofSkill
     .filter(
       (t) => (filter === 'all' || t.status === filter)
         && (level === 'all' || t.level === level)
@@ -73,11 +75,11 @@ export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => vo
       <Title sub="Ko'nikmani tanlang va mashq qiling">Mashqlar</Title>
       <Chips
         value={props.skill}
-        onChange={props.onSkill}
-        options={SKILLS.map((s) => ({ value: s.id, label: s.label, icon: s.icon, count: s.ready ? data?.length : undefined }))}
+        onChange={(next) => { setLevel('all'); props.onSkill(next); }}
+        options={SKILLS.map((s) => ({ value: s.id, label: s.label, icon: s.icon, count: s.ready ? data?.filter((t) => t.skill === s.id).length : undefined }))}
       />
       {!skill.ready ? (
-        <Empty icon={skill.icon} title={`${skill.label}: tez kunda`} text={`${skill.hint} bo'limi ustida ishlayapmiz. Hozircha Okuma testlari tayyor.`} />
+        <Empty icon={skill.icon} title={`${skill.label}: tez kunda`} text={`${skill.hint} bo'limi ustida ishlayapmiz. Hozircha Okuma va Dinleme tayyor.`} />
       ) : (
         <>
           <View style={styles.search}>
@@ -89,7 +91,7 @@ export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => vo
             onChange={setLevel}
             options={[
               { value: 'all', label: 'Barcha daraja' },
-              ...levels.map((l) => ({ value: l, label: l, count: data?.filter((t) => t.level === l).length })),
+              ...levels.map((l) => ({ value: l, label: l, count: ofSkill.filter((t) => t.level === l).length })),
             ]}
           />
           <Chips<Filter>
@@ -98,7 +100,7 @@ export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => vo
             options={[{ value: 'all', label: 'Hammasi' }, { value: 'new', label: 'Yangi' }, { value: 'started', label: 'Davom etmoqda' }, { value: 'done', label: 'Bajarilgan' }]}
           />
           {!data ? <Loading error={error} onRetry={reload} /> : shown.length === 0 ? (
-            <Empty icon="search-outline" title={data.length ? 'Hech narsa topilmadi' : "Hozircha test yo'q"} />
+            <Empty icon="search-outline" title={ofSkill.length ? 'Hech narsa topilmadi' : "Hozircha test yo'q"} />
           ) : shown.map((item) => <TestCard key={item.testId} item={item} open={props.open} />)}
         </>
       )}

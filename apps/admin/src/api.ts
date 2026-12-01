@@ -1,6 +1,7 @@
 import type { TokensDto } from '@turkprep/shared';
 
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3100';
+export const API_BASE: string = import.meta.env.VITE_API_URL ?? 'http://localhost:3100';
+const BASE = API_BASE;
 const KEY = 'turkprep.tokens';
 
 export class ApiError extends Error {
@@ -19,13 +20,15 @@ export const setSignedOutHandler = (fn: () => void) => (onSignedOut = fn);
 
 function send(method: string, path: string, body?: unknown): Promise<Response> {
   const tokens = load();
+  // Fayl (Blob) o'z turi bilan, qolgan hamma narsa JSON bo'lib yuboriladi
+  const file = body instanceof Blob ? body : null;
   return fetch(BASE + path, {
     method,
     headers: {
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(body ? { 'Content-Type': file ? file.type : 'application/json' } : {}),
       ...(tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: file ?? (body ? JSON.stringify(body) : undefined),
   });
 }
 

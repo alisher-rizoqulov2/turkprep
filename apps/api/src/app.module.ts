@@ -20,6 +20,8 @@ import { InsightsService } from './learning/insights.service';
 import { TeachingService } from './learning/teaching.service';
 import { ResultsService } from './learning/results.service';
 import { OverviewService } from './learning/overview.service';
+import { MAX_AUDIO_BYTES, MediaController } from './learning/media.controller';
+import { MediaSigner } from './learning/media-signer';
 import { StudentController } from './learning/student.controller';
 import { AdminTestsController, LibraryController } from './learning/tests.controller';
 import { HealthController } from './health.controller';
@@ -41,7 +43,7 @@ export class AppModule {
       controllers: [
         AuthController, CentersController, UsersController, GroupsController, AdminTestsController,
         LibraryController, AssignmentsController, MyController, DashboardController,
-        StudentController, InsightsController, HealthController,
+        StudentController, InsightsController, HealthController, MediaController,
       ],
       providers: [
         AuthService,
@@ -52,6 +54,7 @@ export class AppModule {
         TeachingService,
         InsightsService,
         { provide: CredentialsVault, useValue: vault },
+        { provide: MediaSigner, useValue: new MediaSigner(config.jwtSecret) },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
@@ -63,5 +66,6 @@ export class AppModule {
 export function configureApp(app: INestApplication): void {
   app.use(helmet());
   (app as NestExpressApplication).useBodyParser('json', { limit: '1mb' });
+  (app as NestExpressApplication).useBodyParser('raw', { type: ['audio/mpeg', 'audio/mp4'], limit: MAX_AUDIO_BYTES });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 }

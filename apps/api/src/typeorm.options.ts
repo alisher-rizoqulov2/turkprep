@@ -5,6 +5,8 @@ import { PracticeAttempt } from './entities/practice.entity';
 import { Practice1796040300000 } from './migrations/1796040300000-Practice';
 import { Teaching1796040400000 } from './migrations/1796040400000-Teaching';
 import { Session } from './entities/session.entity';
+import { Media } from './entities/media.entity';
+import { Media1796040500000 } from './migrations/1796040500000-Media';
 import { User } from './entities/user.entity';
 import { Init1796040000000 } from './migrations/1796040000000-Init';
 import { PasswordCopy1796040100000 } from './migrations/1796040100000-PasswordCopy';
@@ -13,8 +15,8 @@ import { Learning1796040200000 } from './migrations/1796040200000-Learning';
 export const typeormOptions = (url: string): DataSourceOptions => ({
   type: 'postgres',
   url,
-  entities: [Center, User, Session, Group, GroupStudent, Test, Assignment, Attempt, PracticeAttempt],
-  migrations: [Init1796040000000, PasswordCopy1796040100000, Learning1796040200000, Practice1796040300000, Teaching1796040400000],
+  entities: [Center, User, Session, Group, GroupStudent, Test, Assignment, Attempt, PracticeAttempt, Media],
+  migrations: [Init1796040000000, PasswordCopy1796040100000, Learning1796040200000, Practice1796040300000, Teaching1796040400000, Media1796040500000],
   uuidExtension: 'pgcrypto',
   installExtensions: false,
   synchronize: false, // baza faqat migratsiya orqali o'zgaradi

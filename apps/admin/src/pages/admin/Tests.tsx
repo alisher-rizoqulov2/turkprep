@@ -3,6 +3,7 @@ import type { TestDto, TestSummaryDto } from '@turkprep/shared';
 import { api } from '../../api';
 import { Badge, Empty, Loading, matches, PageHead, run, Search, Select, useLoad } from '../../ui';
 import { TestEditor } from './TestEditor';
+import { SKILL_LABEL } from '../../audio';
 
 export function Tests({ center = false }: { center?: boolean }) {
   const { data, error, reload } = useLoad<TestSummaryDto[]>('/admin/tests');
@@ -30,7 +31,7 @@ export function Tests({ center = false }: { center?: boolean }) {
         title={center ? 'Markaz testlari' : 'Testlar bazasi'}
         sub={center ? "Faqat sizning markazingizga ko'rinadi. Erkin mashqqa chiqmaydi, shuning uchun imtihonga mos." : "E'lon qilingan testlar hamma markazga ko'rinadi"}
       >
-        <button onClick={() => setEditing({ test: null })}>+ Yangi o'qish testi</button>
+        <button onClick={() => setEditing({ test: null })}>+ Yangi test</button>
       </PageHead>
       {!data ? <Loading error={error} /> : (
         <div className="card table-wrap">
@@ -42,13 +43,13 @@ export function Tests({ center = false }: { center?: boolean }) {
               <span className="muted count">{shown.length} / {data.length}</span>
             </div>
           )}
-          {data.length > 0 && shown.length === 0 ? <Empty title="Hech narsa topilmadi" /> : data.length === 0 ? <Empty title="Hozircha test yo'q">Birinchi o'qish testini yarating yoki umumiy bazadan nusxa oling.</Empty> : (
+          {data.length > 0 && shown.length === 0 ? <Empty title="Hech narsa topilmadi" /> : data.length === 0 ? <Empty title="Hozircha test yo'q">Birinchi testni yarating yoki umumiy bazadan nusxa oling.</Empty> : (
             <table>
               <thead><tr><th>Nomi</th><th>Daraja</th><th>Savol</th><th>Vaqt</th><th>Holat</th><th /></tr></thead>
               <tbody>
                 {shown.map((t) => (
                   <tr key={t.id}>
-                    <td><b>{t.title}</b>{t.assignmentCount > 0 && <div className="muted">{t.assignmentCount} ta vazifada</div>}</td>
+                    <td><b>{t.title}</b>{t.skill === 'dinleme' && <> <Badge>{SKILL_LABEL.dinleme}</Badge></>}{t.assignmentCount > 0 && <div className="muted">{t.assignmentCount} ta vazifada</div>}</td>
                     <td><Badge>{t.level}</Badge></td>
                     <td>{t.questionCount}</td>
                     <td>{t.durationMin}&nbsp;daq</td>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { TestDto, TestSummaryDto } from '@turkprep/shared';
 import { api } from '../../api';
+import { AudioPreview, SKILL_LABEL } from '../../audio';
 import { Badge, Empty, Loading, matches, Modal, PageHead, run, Search, Select, useLoad } from '../../ui';
 
 export function Library() {
@@ -31,7 +32,7 @@ export function Library() {
             <div className="card pad stack" key={t.id}>
               <div className="row between"><Badge>{t.level}</Badge><span className="muted">{t.durationMin} daqiqa</span></div>
               <h3>{t.title}</h3>
-              <div className="muted">O'qish · {t.questionCount} savol</div>
+              <div className="muted">{SKILL_LABEL[t.skill]} · {t.questionCount} savol</div>
               <div className="row">
                 <button className="ghost small" onClick={() => run(async () => setTest(await api<TestDto>('GET', `/library/${t.id}`)))}>Ko'rib chiqish</button>
                 <button className="ghost small" onClick={() => run(async () => { await api('POST', `/admin/tests/${t.id}/copy`); alert('Nusxa "Markaz testlari"ga qoralama sifatida qo\'shildi'); })}>Nusxa olish</button>
@@ -46,6 +47,7 @@ export function Library() {
             {test.content.passages.map((p, i) => (
               <div className="stack" key={i}>
                 <h4>{p.title}</h4>
+                {p.audioId && <AudioPreview id={p.audioId} />}
                 <p lang="tr" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{p.text}</p>
                 {p.questions.map((q, j) => (
                   <div className="question" key={j}>

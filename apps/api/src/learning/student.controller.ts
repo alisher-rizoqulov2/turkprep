@@ -12,7 +12,8 @@ import { PracticeAttempt } from '../entities/practice.entity';
 import { User } from '../entities/user.entity';
 import { AnswersBody, parseAnswers } from './answers';
 import { ResultsService, scoringSubmissions, xpOf } from './results.service';
-import { percent, questionsOf, scoreOf, toExam, toReview } from './scoring';
+import { MediaSigner } from './media-signer';
+import { percent, questionsOf, scoreOf, skillOf, toExam, toReview } from './scoring';
 import { dayKey, monthStart, streakDays, WEEKLY_GOAL, weekStart } from './stats';
 
 class LeaderboardQuery {
@@ -31,6 +32,7 @@ export class StudentController {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly results: ResultsService,
+    private readonly signer: MediaSigner,
   ) {}
 
   /**
@@ -78,6 +80,7 @@ export class StudentController {
       const scores = done.map((a) => percent(a.score!, a.total!)!);
       return {
         testId: t.id,
+        skill: skillOf(t.content),
         title: t.title,
         level: t.level,
         durationMin: t.durationMin,
@@ -109,7 +112,7 @@ export class StudentController {
       attempt = await repo.findOneByOrFail(open);
     }
     const secondsLeft = Math.max(0, Math.floor((attempt.startedAt.getTime() + durationMs - Date.now()) / 1000));
-    return toExam(test.title, secondsLeft, test.content);
+    return toExam(test.title, secondsLeft, test.content, this.signer.url, null);
   }
 
   @Post('practice/:testId/submit') @HttpCode(200)
@@ -127,7 +130,7 @@ export class StudentController {
       { answers, score, total, submittedAt: new Date() },
     );
     if (!updated.affected) throw new ConflictException('Ochiq urinish yo\'q');
-    return toReview(test.content, answers, score, false);
+    return toReview(test.content, answers, score, false, this.signer.url);
   }
 
   /** Oxirgi topshirilgan mashq tahlili */
@@ -138,7 +141,7 @@ export class StudentController {
       where: { testId, studentId: actor.user.id, submittedAt: Not(IsNull()) }, order: { submittedAt: 'DESC' },
     });
     if (!last) throw new NotFoundException('Natija hali yo\'q');
-    return toReview(test.content, last.answers!, last.score!, false);
+    return toReview(test.content, last.answers!, last.score!, false, this.signer.url);
   }
 
   /** Reytingdagi o'quvchilar: faqat so'rov egasining markazi */
@@ -192,6 +195,7 @@ export class StudentController {
       activeDays: [...days],
       history: [...all].reverse().slice(0, 50).map((s) => ({
         kind: s.kind,
+        skill: skillOf(tests.get(s.testId)!.content),
         refId: s.refId,
         title: tests.get(s.testId)!.title,
         level: tests.get(s.testId)!.level,

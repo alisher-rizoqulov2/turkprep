@@ -45,9 +45,13 @@ export interface Question {
   explanation?: string;
 }
 
+export type TestSkill = 'okuma' | 'dinleme';
+
 export interface Passage {
   title: string;
+  /** Okuma: o'qish matni. Dinleme: audio matni (ixtiyoriy), o'quvchiga test paytida yuborilmaydi. */
   text: string;
+  audioId?: string;
   questions: Question[];
 }
 
@@ -57,6 +61,7 @@ export interface TestContent {
 
 export interface TestSummaryDto {
   id: string;
+  skill: TestSkill;
   title: string;
   level: string;
   durationMin: number;
@@ -208,6 +213,7 @@ export interface AdminDashboardDto {
 
 export interface MyAssignmentDto {
   id: string;
+  skill: TestSkill;
   kind: AssignmentKind;
   opensAt: string | null;
   isUpcoming: boolean;
@@ -226,12 +232,17 @@ export interface MyAssignmentDto {
 export interface ExamDto {
   title: string;
   secondsLeft: number;
-  passages: { title: string; text: string; questions: { prompt: string; options: string[] }[] }[];
+  /** audioUrl: server manziliga qo'shiladigan imzolangan yo'l */
+  passages: { title: string; text: string; audioUrl?: string; questions: { prompt: string; options: string[] }[] }[];
+  /** Audioni necha marta eshitish mumkin; null = cheklovsiz */
+  maxPlays: number | null;
 }
 
 export interface ReviewDto {
   /** Imtihon yopilmagan: javoblar shu vaqtda ochiladi, questions bo'sh */
   hiddenUntil?: string | null;
+  /** Dinleme tahlili: audio va uning matni. Javoblar yopiq turganda bo'lmaydi. */
+  listening?: { title: string; audioUrl: string; transcript: string }[];
   score: number;
   total: number;
   isLate: boolean;
@@ -242,6 +253,7 @@ export type PracticeStatus = 'new' | 'started' | 'done' | 'locked';
 
 export interface PracticeItemDto {
   testId: string;
+  skill: TestSkill;
   title: string;
   level: string;
   durationMin: number;
@@ -253,6 +265,7 @@ export interface PracticeItemDto {
 
 export interface HistoryItemDto {
   kind: 'assignment' | 'practice';
+  skill: TestSkill;
   /** assignment bo'lsa vazifa id si, practice bo'lsa test id si */
   refId: string;
   title: string;

@@ -5,14 +5,15 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsDefined, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsDefined, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { DataSource, EntityManager, FindOptionsWhere, IsNull } from 'typeorm';
+import { DataSource, EntityManager, FindOptionsWhere, In, IsNull } from 'typeorm';
 import type { TestDto, TestSummaryDto } from '@turkprep/shared';
 import { Actor, CurrentActor, Roles } from '../auth/decorators';
 import { Assignment, Test } from '../entities/learning.entities';
+import { Media } from '../entities/media.entity';
 import { PracticeAttempt } from '../entities/practice.entity';
-import { questionsOf } from './scoring';
+import { questionsOf, skillOf } from './scoring';
 
 const NOT_BLANK = /\S/;
 
@@ -26,7 +27,9 @@ class QuestionBody {
 }
 class PassageBody {
   @IsString() @Matches(NOT_BLANK, { message: "Matn sarlavhasi bo'sh" }) @MaxLength(200) title: string;
-  @IsString() @Matches(NOT_BLANK, { message: "O'qish matni bo'sh" }) @MaxLength(20000) text: string;
+  @IsOptional() @IsUUID() audioId?: string;
+  /** Okuma'da majburiy (checkAudio tekshiradi); Dinleme'da ixtiyoriy audio matni */
+  @IsString() @MaxLength(20000) text: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @ValidateNested({ each: true }) @Type(() => QuestionBody)
   questions: QuestionBody[];
 }
@@ -54,6 +57,7 @@ const canEdit = (actor: Actor, t: Test): boolean => {
 
 const summary = (t: Test, assignmentCount: number, editable = false): TestSummaryDto => ({
   id: t.id,
+  skill: skillOf(t.content),
   title: t.title,
   level: t.level,
   durationMin: t.durationMin,
@@ -75,6 +79,19 @@ function checkAnswers(body: TestBody): void {
 @Controller('admin/tests')
 export class AdminTestsController {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
+
+  /** Test bitta turda bo'ladi, audiolar esa o'z doirasidan yoki umumiy bazadan */
+  private async checkAudio(actor: Actor, body: TestBody): Promise<void> {
+    const { passages } = body.content;
+    if (passages.some((p) => !p.audioId && !NOT_BLANK.test(p.text))) throw new BadRequestException("O'qish matni bo'sh");
+    const ids = passages.flatMap((p) => (p.audioId ? [p.audioId] : []));
+    if (!ids.length) return;
+    if (ids.length !== passages.length) throw new BadRequestException('Dinleme testining har bir qismida audio bo\'lishi kerak');
+    const unique = [...new Set(ids)];
+    const found = await this.db.getRepository(Media).findBy({ id: In(unique) });
+    const allowed = found.filter((m) => m.centerId === null || m.centerId === actor.user.centerId);
+    if (allowed.length !== unique.length) throw new BadRequestException('Audio topilmadi, uni qayta yuklang');
+  }
 
   private async dto(actor: Actor, test: Test): Promise<TestDto> {
     const count = await this.db.getRepository(Assignment).countBy({ testId: test.id });
@@ -115,6 +132,7 @@ export class AdminTestsController {
   @Post()
   async create(@CurrentActor() actor: Actor, @Body() body: TestBody) {
     checkAnswers(body);
+    await this.checkAudio(actor, body);
     const repo = this.db.getRepository(Test);
     return this.dto(actor, await repo.save(repo.create({
       ...body, isPublished: false, centerId: actor.user.centerId, createdBy: actor.user.id,
@@ -124,6 +142,7 @@ export class AdminTestsController {
   @Put(':id')
   async replace(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: TestBody) {
     checkAnswers(body);
+    await this.checkAudio(actor, body);
     const test = await this.db.transaction(async (em) => {
       const current = await this.lock(em, actor, id);
       if (current.isPublished) throw new ConflictException("E'lon qilingan testni avval qoralamaga qaytaring");

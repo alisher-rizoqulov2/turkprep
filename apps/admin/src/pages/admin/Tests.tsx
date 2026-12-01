@@ -49,9 +49,9 @@ export function Tests({ center = false }: { center?: boolean }) {
               <tbody>
                 {shown.map((t) => (
                   <tr key={t.id}>
-                    <td><b>{t.title}</b>{t.skill === 'dinleme' && <> <Badge>{SKILL_LABEL.dinleme}</Badge></>}{t.assignmentCount > 0 && <div className="muted">{t.assignmentCount} ta vazifada</div>}</td>
+                    <td><b>{t.title}</b>{t.skill !== 'okuma' && <> <Badge>{SKILL_LABEL[t.skill]}</Badge></>}{t.assignmentCount > 0 && <div className="muted">{t.assignmentCount} ta vazifada</div>}</td>
                     <td><Badge>{t.level}</Badge></td>
-                    <td>{t.questionCount}</td>
+                    <td>{t.skill === 'yazma' ? '—' : t.questionCount}</td>
                     <td>{t.durationMin}&nbsp;daq</td>
                     <td>{t.isPublished ? <Badge tone="green">E'lon qilingan</Badge> : <Badge tone="amber">Qoralama</Badge>}</td>
                     <td>

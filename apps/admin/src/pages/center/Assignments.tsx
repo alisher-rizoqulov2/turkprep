@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import type { AssignmentDto, GroupDto, ResultRowDto, ResultsDto, TestSummaryDto } from '@turkprep/shared';
 import { api } from '../../api';
+import { EssayReview } from './EssayReview';
 import { KindBadge, StateBadge } from './labels';
 import { Badge, Empty, formatDate, Form, Loading, Modal, PageHead, matches, Percent, run, Search, Select, Stat, useLoad } from '../../ui';
 
 function Status({ row }: { row: ResultRowDto }) {
+  if (row.needsReview) return <Badge tone="red">Tekshirilmagan</Badge>;
   if (row.status === 'done') return row.isLate ? <Badge tone="amber">Kech topshirdi</Badge> : <Badge tone="green">Topshirdi</Badge>;
   return row.status === 'started' ? <Badge tone="amber">Boshlagan</Badge> : <Badge>Boshlamagan</Badge>;
 }
 
 function Results({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, error, reload } = useLoad<ResultsDto>(`/assignments/${id}/results`);
+  const [checking, setChecking] = useState<ResultRowDto | null>(null);
   if (!data) return <Loading error={error} />;
   const { assignment, rows, questions } = data;
+  const written = assignment.skill === 'yazma';
   return (
     <>
       <PageHead title={assignment.testTitle} sub={`${assignment.groupName} · muddat: ${formatDate(assignment.dueAt)}`}>
@@ -22,12 +26,13 @@ function Results({ id, onBack }: { id: string; onBack: () => void }) {
       <div className="stats">
         <Stat label="Topshirgan" value={`${assignment.submittedCount} / ${assignment.studentCount}`} />
         <Stat label="O'rtacha natija" value={assignment.averagePercent === null ? '—' : `${assignment.averagePercent}%`} />
+        {written && <Stat label="Tekshirilmagan" value={assignment.pendingReview} />}
       </div>
       <div className="stack">
         <div className="card table-wrap">
           {rows.length === 0 ? <Empty title="Guruhda o'quvchi yo'q" /> : (
             <table>
-              <thead><tr><th>O'quvchi</th><th>Holat</th><th>Ball</th><th>Natija</th><th>Topshirilgan</th></tr></thead>
+              <thead><tr><th>O'quvchi</th><th>Holat</th><th>Ball</th><th>Natija</th><th>Topshirilgan</th>{written && <th />}</tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.studentId}>
@@ -36,13 +41,24 @@ function Results({ id, onBack }: { id: string; onBack: () => void }) {
                     <td>{r.score === null ? '—' : `${r.score}/${r.total}`}</td>
                     <td><Percent value={r.score === null ? null : Math.round((r.score / r.total!) * 100)} /></td>
                     <td className="muted">{formatDate(r.submittedAt)}</td>
+                    {written && (
+                      <td>
+                        {r.status === 'done' && (
+                          <div className="row">
+                            <button className={r.needsReview ? 'small' : 'ghost small'} onClick={() => setChecking(r)}>
+                              {r.needsReview ? 'Tekshirish' : "Ko'rish"}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
         </div>
-        <div className="card table-wrap">
+        {!written && <div className="card table-wrap">
           <div className="toolbar"><h3>Savollar bo'yicha: qaysi birida qiynalishyapti</h3></div>
           <table>
             <thead><tr><th>#</th><th>Savol</th><th>To'g'ri javoblar</th></tr></thead>
@@ -52,8 +68,13 @@ function Results({ id, onBack }: { id: string; onBack: () => void }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
       </div>
+      {checking && (
+        <Modal title={checking.fullName} wide onClose={() => setChecking(null)}>
+          <EssayReview assignmentId={id} studentId={checking.studentId} onSaved={() => { setChecking(null); void reload(); }} />
+        </Modal>
+      )}
     </>
   );
 }
@@ -69,7 +90,7 @@ function NewAssignment({ onDone }: { onDone: () => void }) {
   const own = tests.data.filter((t) => t.scope === 'center');
   const global = tests.data.filter((t) => t.scope === 'global').sort((x, y) => x.level.localeCompare(y.level) || x.title.localeCompare(y.title));
   const selected = tests.data.find((t) => t.id === (testId || (own[0] ?? global[0]).id))!;
-  const option = (t: TestSummaryDto) => <option key={t.id} value={t.id}>{t.title.startsWith(`${t.level} `) ? t.title : `${t.level} · ${t.title}`} ({t.questionCount} savol, {t.durationMin} daq)</option>;
+  const option = (t: TestSummaryDto) => <option key={t.id} value={t.id}>{t.title.startsWith(`${t.level} `) ? t.title : `${t.level} · ${t.title}`} ({t.skill === 'yazma' ? 'yozma' : `${t.questionCount} savol`}, {t.durationMin} daq)</option>;
   const iso = (value: string) => (value ? new Date(value).toISOString() : null);
   return (
     <Form submit={kind === 'exam' ? 'Imtihonni belgilash' : 'Vazifa berish'} onSubmit={async (v) => {
@@ -157,7 +178,7 @@ export function Assignments() {
                     <td><div className="stack tight"><KindBadge kind={a.kind} /><StateBadge state={a.state} /></div></td>
                     <td><Badge>{a.groupName}</Badge></td>
                     <td className="muted">{a.state === 'scheduled' && <>ochiladi: {formatDate(a.opensAt)}<br /></>}{formatDate(a.dueAt)}</td>
-                    <td>{a.submittedCount} / {a.studentCount}</td>
+                    <td>{a.submittedCount} / {a.studentCount}{a.pendingReview > 0 && <div><Badge tone="red">{a.pendingReview} ta tekshirilmagan</Badge></div>}</td>
                     <td><Percent value={a.averagePercent} /></td>
                     <td>
                       <div className="row">

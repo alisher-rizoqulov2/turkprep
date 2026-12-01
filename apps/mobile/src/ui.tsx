@@ -72,6 +72,7 @@ export const styles = StyleSheet.create({
   scoreBox: { backgroundColor: '#141a2a', borderRadius: 16, padding: 24, alignItems: 'center' },
   score: { color: '#fff', fontSize: 40, fontWeight: '800' },
   scoreSub: { color: '#a9b1c6', fontSize: 15 },
+  essay: { minHeight: 260, textAlignVertical: 'top', backgroundColor: '#fff', borderWidth: 1, borderColor: '#d3d5df', borderRadius: 14, padding: 14, fontSize: 16, lineHeight: 24, color: '#171a24' },
   screen: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 14, backgroundColor: '#f7f7f9' },
   title: { fontSize: 28, fontWeight: '700', color: '#1d1d22' },
   text: { fontSize: 16, color: '#55555e' },

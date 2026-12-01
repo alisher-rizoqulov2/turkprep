@@ -1,6 +1,6 @@
 import type { AssignmentState, CellStatus } from '@turkprep/shared';
 import type { Assignment, Attempt, GroupStudent } from '../entities/learning.entities';
-import { percent } from './scoring';
+import { meanPercent, percent } from './scoring';
 
 export function stateOf(a: Pick<Assignment, 'opensAt' | 'dueAt'>, now = new Date()): AssignmentState {
   if (a.opensAt && a.opensAt > now) return 'scheduled';
@@ -37,8 +37,7 @@ export function cellOf(
 
 const isDone = (c: Cell) => c.status === 'done' || c.status === 'late';
 
-export const averageOf = (list: { score: number | null; total: number | null }[]) =>
-  percent(list.reduce((n, a) => n + (a.score ?? 0), 0), list.reduce((n, a) => n + (a.total ?? 0), 0));
+export const averageOf = meanPercent;
 
 /**
  * Oylik reyting. Mavjud qismlar bo'yicha o'rtacha (yo'q qism hisobdan chiqadi):
@@ -48,9 +47,11 @@ export const averageOf = (list: { score: number | null; total: number | null }[]
 export function monthlyScore(cells: Cell[]) {
   const counted = cells.filter((c) => isDone(c) || c.status === 'missed');
   const mean = (values: number[]) => (values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null);
-  const examAverage = mean(counted.filter((c) => c.assignment.kind === 'exam')
+  // Baho kutayotgan yozma ish bajarilgan hisoblanadi, lekin o'rtachaga hali kirmaydi
+  const graded = counted.filter((c) => !isDone(c) || c.attempt!.score !== null);
+  const examAverage = mean(graded.filter((c) => c.assignment.kind === 'exam')
     .map((c) => (isDone(c) ? percent(c.attempt!.score!, c.attempt!.total!)! : 0)));
-  const homeworkAverage = mean(counted.filter((c) => c.assignment.kind === 'homework' && isDone(c))
+  const homeworkAverage = mean(graded.filter((c) => c.assignment.kind === 'homework' && isDone(c))
     .map((c) => percent(c.attempt!.score!, c.attempt!.total!)!));
   const done = counted.filter(isDone).length;
   const completion = percent(done, counted.length);

@@ -23,8 +23,12 @@ export function CenterHome({ isTeacher }: { isTeacher: boolean }) {
             <Stat label="Guruhlar" value={data.groups} />
             <Stat label="Vazifalar" value={data.assignments} />
             <Stat label="Topshirilgan" value={data.submissions} />
+            <Stat label="Tekshirilmagan yozma ish" value={data.pendingReview} />
             <Stat label="O'rtacha natija" value={data.averagePercent === null ? '—' : `${data.averagePercent}%`} />
           </div>
+          {data.pendingReview > 0 && (
+            <p className="notice warn">{data.pendingReview} ta yozma ish bahoni kutyapti. <a href="#/assignments">Tekshirishga o'tish</a></p>
+          )}
           {/* Bu qadamlar markaz admini ishi */}
           {data.assignments === 0 && !isTeacher && (
             <div className="grid">

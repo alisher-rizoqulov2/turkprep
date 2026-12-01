@@ -13,6 +13,8 @@ export interface Submission {
   studentId: string;
   score: number;
   total: number;
+  /** Reyting XP uchun to\'g\'ri javoblar soni; yozma ishda 0-10 */
+  points: number;
   submittedAt: Date;
 }
 
@@ -24,7 +26,8 @@ export class ResultsService {
   async submissions(studentIds: string[]): Promise<Submission[]> {
     if (!studentIds.length) return [];
     const where = { studentId: In(studentIds), submittedAt: Not(IsNull()) };
-    const assigned = await this.db.getRepository(Attempt).findBy(where);
+    // Baho kutayotgan yozma ishda ball yo\'q, u baholangach qo\'shiladi
+    const assigned = await this.db.getRepository(Attempt).findBy({ ...where, score: Not(IsNull()) });
     const practiced = await this.db.getRepository(PracticeAttempt).findBy(where);
     const assignments = assigned.length
       ? await this.db.getRepository(Assignment).findBy({ id: In(assigned.map((a) => a.assignmentId)) })
@@ -37,6 +40,7 @@ export class ResultsService {
         studentId: a.studentId,
         score: a.score!,
         total: a.total!,
+        points: a.essay === null ? a.score! : Math.round(a.score! / 10),
         submittedAt: a.submittedAt!,
       })),
       ...practiced.map((p): Submission => ({
@@ -46,6 +50,7 @@ export class ResultsService {
         studentId: p.studentId,
         score: p.score!,
         total: p.total!,
+        points: p.score!,
         submittedAt: p.submittedAt!,
       })),
     ].sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime());
@@ -80,4 +85,4 @@ export function scoringSubmissions(list: Submission[]): Submission[] {
   });
 }
 
-export const xpOf = (list: Submission[]) => list.reduce((sum, s) => sum + s.score * XP_PER_CORRECT, 0);
+export const xpOf = (list: Submission[]) => list.reduce((sum, s) => sum + s.points * XP_PER_CORRECT, 0);

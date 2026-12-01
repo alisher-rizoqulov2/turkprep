@@ -1,10 +1,10 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post,
+  BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { IsIn, IsISO8601, IsUUID, ValidateIf } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { DataSource, In, IsNull } from 'typeorm';
-import type { AssignmentDto, ResultRowDto, ResultsDto } from '@turkprep/shared';
+import type { AssignmentDto, EssayDto, ResultRowDto, ResultsDto } from '@turkprep/shared';
 import { Actor, CurrentActor, Roles } from '../auth/decorators';
 import { isUniqueViolation } from '../common/db-errors';
 import { Assignment, Attempt, GroupStudent, Test } from '../entities/learning.entities';
@@ -19,6 +19,11 @@ class CreateAssignmentBody {
   @ValidateIf((_, v) => v !== undefined) @IsIn(['homework', 'exam']) kind?: 'homework' | 'exam';
   @ValidateIf((_, v) => v !== undefined && v !== null) @IsISO8601({ strict: true }) opensAt?: string | null;
   @ValidateIf((_, v) => v !== undefined && v !== null) @IsISO8601({ strict: true }) dueAt?: string | null;
+}
+
+class GradeBody {
+  @IsInt() @Min(0) @Max(100) grade: number;
+  @IsString() @MaxLength(3000) feedback: string;
 }
 
 @Roles('center_admin', 'teacher')
@@ -89,6 +94,51 @@ export class AssignmentsController {
     await this.db.getRepository(Assignment).delete({ id });
   }
 
+  /** Faqat o'z guruhidagi va topshirilgan yozma ish */
+  private async essayOf(actor: Actor, id: string, studentId: string) {
+    const item = await this.find(actor, id);
+    const test = await this.db.getRepository(Test).findOneByOrFail({ id: item.testId });
+    const attempt = await this.db.getRepository(Attempt).findOneBy({ assignmentId: id, studentId });
+    if (!test.content.writing || !attempt?.submittedAt) throw new NotFoundException('Yozma ish topilmadi');
+    return { task: test.content.writing, attempt };
+  }
+
+  @Get(':id/essays/:studentId')
+  async essay(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ): Promise<EssayDto> {
+    const { task, attempt } = await this.essayOf(actor, id, studentId);
+    const student = await this.db.getRepository(User).findOneByOrFail({ id: studentId, centerId: actor.user.centerId! });
+    return {
+      studentId,
+      fullName: student.fullName,
+      prompt: task.prompt,
+      minWords: task.minWords,
+      text: attempt.essay ?? '',
+      submittedAt: attempt.submittedAt!.toISOString(),
+      isLate: attempt.isLate,
+      grade: attempt.score,
+      feedback: attempt.feedback,
+    };
+  }
+
+  /** Bahoni keyin o'zgartirish ham mumkin */
+  @Put(':id/essays/:studentId') @HttpCode(204)
+  async grade(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body() body: GradeBody,
+  ): Promise<void> {
+    const { attempt } = await this.essayOf(actor, id, studentId);
+    await this.db.getRepository(Attempt).update(attempt.id, {
+      score: body.grade, total: 100, feedback: body.feedback.trim() || null,
+      gradedAt: new Date(), gradedBy: actor.user.id,
+    });
+  }
+
   @Get(':id/results')
   async results(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string): Promise<ResultsDto> {
     const item = await this.find(actor, id);
@@ -109,6 +159,7 @@ export class AssignmentsController {
         fullName: s.fullName,
         login: s.login,
         status: !attempt ? 'new' : attempt.submittedAt ? 'done' : 'started',
+        needsReview: !!attempt?.submittedAt && attempt.score === null,
         score: attempt?.score ?? null,
         total: attempt?.total ?? null,
         submittedAt: attempt?.submittedAt?.toISOString() ?? null,

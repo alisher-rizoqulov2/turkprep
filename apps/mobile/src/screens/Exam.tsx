@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ExamDto, ReviewDto } from '../../../../packages/shared/src';
 import { api } from '../api';
 import { AudioPlayer } from '../AudioPlayer';
@@ -8,12 +8,20 @@ import { ActionButton, styles } from '../ui';
 
 type Answers = (number | null)[];
 
+const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
 export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) => void; onLeave: () => void }) {
   const { path, onDone, onLeave } = props;
   const [exam, setExam] = useState<ExamDto | null>(null);
   const [answers, setAnswers] = useState<Answers>([]);
   const [left, setLeft] = useState(0);
   const [error, setError] = useState('');
+  /** Yozma topshiriq matni; qoralama serverda saqlanadi */
+  const [essay, setEssay] = useState('');
+  const [draftState, setDraftState] = useState<'saved' | 'pending' | 'failed'>('saved');
+  const essayRef = useRef('');
+  const savedRef = useRef('');
+  const isWriting = useRef(false);
   const deadline = useRef(0);
   const answersRef = useRef<Answers>([]);
   const sending = useRef(false);
@@ -31,6 +39,9 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
       const initial = saved?.length === count ? saved : Array<number | null>(count).fill(null);
       answersRef.current = initial;
       setAnswers(initial);
+      isWriting.current = !!data.writing;
+      essayRef.current = savedRef.current = data.writing?.draft ?? '';
+      setEssay(essayRef.current);
       deadline.current = Date.now() + data.secondsLeft * 1000;
       setLeft(data.secondsLeft);
       setExam(data);
@@ -47,13 +58,34 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
     if (sending.current) return;
     sending.current = true;
     try {
-      const review = await api<ReviewDto>('POST', `${path}/submit`, { answers: answersRef.current });
+      const review = isWriting.current
+        ? await api<ReviewDto>('POST', `${path}/essay`, { text: essayRef.current })
+        : await api<ReviewDto>('POST', `${path}/submit`, { answers: answersRef.current });
       await storage.deleteItemAsync(draftKey);
       onDone(review);
     } finally {
       sending.current = false;
     }
   }, [path, draftKey, onDone]);
+
+  const saveDraft = useCallback(async () => {
+    const text = essayRef.current;
+    if (!isWriting.current || sending.current || text === savedRef.current) return;
+    try {
+      await api('PUT', `${path}/draft`, { text });
+      savedRef.current = text;
+      setDraftState(essayRef.current === text ? 'saved' : 'pending');
+    } catch {
+      setDraftState('failed');
+    }
+  }, [path]);
+
+  // Yozish davomida har 5 soniyada saqlanadi (har harfda emas)
+  useEffect(() => {
+    if (!exam?.writing) return;
+    const timer = setInterval(() => void saveDraft(), 5000);
+    return () => clearInterval(timer);
+  }, [exam, saveDraft]);
 
   useEffect(() => {
     if (!exam) return;
@@ -71,9 +103,9 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
   const leave = useCallback(() => {
     Alert.alert('Testdan chiqasizmi?', "Vaqt to'xtamaydi. Javoblaringiz saqlanib qoladi.", [
       { text: 'Qolish', style: 'cancel' },
-      { text: 'Chiqish', onPress: onLeave },
+      { text: 'Chiqish', onPress: () => void saveDraft().finally(onLeave) },
     ]);
-  }, [onLeave]);
+  }, [onLeave, saveDraft]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -120,7 +152,13 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
   const finish = () =>
     new Promise<void>((resolve, reject) => {
       const missing = answers.length - answered;
-      Alert.alert('Topshirilsinmi?', missing ? `${missing} ta savolga javob bermadingiz.` : "Keyin o'zgartirib bo'lmaydi.", [
+      const words = wordCount(essayRef.current);
+      const warning = exam.writing
+        ? words < exam.writing.minWords
+          ? `${words} ta so'z yozdingiz, kamida ${exam.writing.minWords} ta kerak.`
+          : "Keyin o'zgartirib bo'lmaydi."
+        : missing ? `${missing} ta savolga javob bermadingiz.` : "Keyin o'zgartirib bo'lmaydi.";
+      Alert.alert('Topshirilsinmi?', warning, [
         { text: 'Bekor qilish', style: 'cancel', onPress: () => resolve() },
         { text: 'Topshirish', onPress: () => submit().then(resolve, reject) },
       ], { cancelable: false });
@@ -130,11 +168,42 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
     <View style={styles.flex}>
       <View style={styles.examBar}>
         <Pressable onPress={leave} accessibilityRole="button"><Text style={styles.barLink}>← Chiqish</Text></Pressable>
-        <Text style={styles.barText}>{answered}/{answers.length}</Text>
+        <Text style={styles.barText}>{exam.writing ? `${wordCount(essay)}/${exam.writing.minWords} so'z` : `${answered}/${answers.length}`}</Text>
         <Text style={[styles.barClock, left < 60 && styles.barUrgent]}>{clock}</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         <Text style={styles.cardTitle}>{exam.title}</Text>
+        {exam.writing ? (
+          <View style={styles.gap}>
+            <View style={styles.card}>
+              <Text style={styles.passage}>{exam.writing.prompt}</Text>
+              <Text style={styles.cardMeta}>Kamida {exam.writing.minWords} ta so'z, turkcha.</Text>
+            </View>
+            <TextInput
+              style={styles.essay}
+              multiline
+              value={essay}
+              maxLength={10000}
+              placeholder="Matningizni shu yerga yozing…"
+              placeholderTextColor="#9aa0b4"
+              accessibilityLabel="Yozma ish matni"
+              autoCorrect={false}
+              spellCheck={false}
+              autoComplete="off"
+              onChangeText={(text) => {
+                essayRef.current = text;
+                setEssay(text);
+                setDraftState('pending');
+              }}
+              onBlur={() => void saveDraft()}
+            />
+            <Text style={[styles.cardMeta, draftState === 'failed' && styles.wrong]}>
+              {draftState === 'saved' ? 'Qoralama saqlangan'
+                : draftState === 'pending' ? 'Saqlanmoqda…'
+                  : "Qoralama saqlanmadi. Internetni tekshiring, ilovani yopmang"}
+            </Text>
+          </View>
+        ) : null}
         {exam.passages.map((passage, p) => (
           <View key={p} style={styles.gap}>
             <View style={styles.card}>

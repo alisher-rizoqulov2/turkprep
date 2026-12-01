@@ -13,7 +13,7 @@ import { User } from '../entities/user.entity';
 import { AnswersBody, parseAnswers } from './answers';
 import { ResultsService, scoringSubmissions, xpOf } from './results.service';
 import { MediaSigner } from './media-signer';
-import { percent, questionsOf, scoreOf, skillOf, toExam, toReview } from './scoring';
+import { meanPercent, percent, questionsOf, scoreOf, skillOf, toExam, toReview } from './scoring';
 import { dayKey, monthStart, streakDays, WEEKLY_GOAL, weekStart } from './stats';
 
 class LeaderboardQuery {
@@ -60,7 +60,8 @@ export class StudentController {
   private async openTest(actor: Actor, testId: string): Promise<Test> {
     // Markazning o'z testlari (imtihonlar) erkin mashqqa chiqmaydi
     const test = await this.db.getRepository(Test).findOneBy({ id: testId, isPublished: true, centerId: IsNull() });
-    if (!test) throw new NotFoundException('Test topilmadi');
+    // Yozma ishni o'qituvchi tekshiradi, shuning uchun u faqat vazifa sifatida ishlanadi
+    if (!test || test.content.writing) throw new NotFoundException('Test topilmadi');
     if ((await this.lockedTestIds(actor)).has(testId)) {
       throw new ForbiddenException('Bu test sizga vazifa qilib berilgan. Avval vazifani topshiring');
     }
@@ -69,9 +70,9 @@ export class StudentController {
 
   @Get('practice')
   async practice(@CurrentActor() actor: Actor): Promise<PracticeItemDto[]> {
-    const tests = await this.db.getRepository(Test).find({
+    const tests = (await this.db.getRepository(Test).find({
       where: { isPublished: true, centerId: IsNull() }, order: { createdAt: 'DESC' },
-    });
+    })).filter((t) => !t.content.writing);
     const locked = await this.lockedTestIds(actor);
     const mine = await this.db.getRepository(PracticeAttempt).findBy({ studentId: actor.user.id });
     return tests.map((t) => {
@@ -181,12 +182,11 @@ export class StudentController {
     const now = new Date();
     const all = await this.results.submissions([actor.user.id]);
     const tests = await this.results.titles(all.map((s) => s.testId));
-    const sum = (key: 'score' | 'total') => all.reduce((n, s) => n + s[key], 0);
     const days = new Set(all.map((s) => dayKey(s.submittedAt)));
     const monday = weekStart(now);
     return {
       completed: all.length,
-      averagePercent: percent(sum('score'), sum('total')),
+      averagePercent: meanPercent(all),
       xp: xpOf(scoringSubmissions(all)),
       streakDays: streakDays(days, now),
       weekCompleted: all.filter((s) => s.submittedAt >= monday).length,

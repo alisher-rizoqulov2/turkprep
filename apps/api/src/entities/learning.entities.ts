@@ -140,4 +140,19 @@ export class Attempt {
 
   @Column({ name: 'is_late', type: 'boolean', default: false })
   isLate: boolean;
+
+  /** Yozma ish matni (topshirilguncha qoralama) */
+  @Column({ type: 'text', nullable: true })
+  essay: string | null;
+
+  /** O'qituvchi izohi. Yozma ishda ball score ga (0-100) yoziladi, baholanguncha null. */
+  @Column({ type: 'text', nullable: true })
+  feedback: string | null;
+
+  @Column({ name: 'graded_at', type: 'timestamptz', nullable: true })
+  gradedAt: Date | null;
+
+  @ForeignKey(() => User, { name: 'fk_attempts_grader', onDelete: 'SET NULL' })
+  @Column({ name: 'graded_by', type: 'uuid', nullable: true })
+  gradedBy: string | null;
 }

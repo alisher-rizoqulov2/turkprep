@@ -1,9 +1,10 @@
 import {
-  Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, NotFoundException,
-  Param, ParseUUIDPipe, Post,
+  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, NotFoundException,
+  Param, ParseUUIDPipe, Post, Put,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
+import { IsString, MaxLength } from 'class-validator';
+import { DataSource, In, IsNull } from 'typeorm';
 import type { ExamDto, MyAssignmentDto, ReviewDto } from '@turkprep/shared';
 import { Actor, CurrentActor, Roles } from '../auth/decorators';
 import { Assignment, Attempt, GroupStudent, Test } from '../entities/learning.entities';
@@ -25,6 +26,30 @@ function reviewFor(
   return answersHidden(item)
     ? { ...review, questions: [], listening: undefined, hiddenUntil: item.dueAt!.toISOString() }
     : review;
+}
+
+export const MAX_ESSAY = 10_000;
+
+class EssayBody {
+  @IsString() @MaxLength(MAX_ESSAY, { message: `Matn ${MAX_ESSAY} belgidan oshmasin` }) text: string;
+}
+
+function essayReview(item: Assignment, test: Test, attempt: Attempt): ReviewDto {
+  const hidden = answersHidden(item);
+  const graded = !hidden && attempt.score !== null;
+  return {
+    ...(hidden ? { hiddenUntil: item.dueAt!.toISOString() } : {}),
+    score: graded ? attempt.score! : 0,
+    total: 100,
+    isLate: attempt.isLate,
+    questions: [],
+    writing: {
+      prompt: test.content.writing!.prompt,
+      text: attempt.essay ?? '',
+      graded,
+      feedback: graded ? attempt.feedback : null,
+    },
+  };
 }
 
 /** O'quvchining o'z vazifalari */
@@ -100,7 +125,46 @@ export class MyController {
     if (attempt.submittedAt) throw new ConflictException('Bu test allaqachon topshirilgan');
     const secondsLeft = Math.max(0, Math.floor((endsAt(attempt, test) - Date.now()) / 1000));
     // Imtihonda audio ikki marta eshitiladi, uy vazifasida cheklovsiz
-    return toExam(test.title, secondsLeft, test.content, this.signer.url, item.kind === 'exam' ? 2 : null);
+    const exam = toExam(test.title, secondsLeft, test.content, this.signer.url, item.kind === 'exam' ? 2 : null);
+    const { writing } = test.content;
+    return writing ? { ...exam, writing: { ...writing, draft: attempt.essay ?? '' } } : exam;
+  }
+
+  /** Yozilayotgan matn serverda saqlanadi: ilova yopilsa yoki telefon almashsa ham yo'qolmaydi */
+  @Put(':id/draft') @HttpCode(204)
+  async draft(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: EssayBody,
+  ): Promise<void> {
+    const { test } = await this.find(actor, id);
+    if (!test.content.writing) throw new BadRequestException('Bu yozma topshiriq emas');
+    const updated = await this.db.getRepository(Attempt).update(
+      { assignmentId: id, studentId: actor.user.id, submittedAt: IsNull() },
+      { essay: body.text },
+    );
+    if (!updated.affected) throw new ConflictException('Ochiq urinish yo\'q');
+  }
+
+  @Post(':id/essay') @HttpCode(200)
+  async submitEssay(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: EssayBody,
+  ): Promise<ReviewDto> {
+    const { item, test } = await this.find(actor, id);
+    if (!test.content.writing) throw new BadRequestException('Bu yozma topshiriq emas');
+    return this.db.transaction(async (em) => {
+      const attempt = await em.findOne(Attempt, {
+        where: { assignmentId: id, studentId: actor.user.id }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!attempt) throw new ConflictException('Test hali boshlanmagan');
+      if (attempt.submittedAt) throw new ConflictException('Bu test allaqachon topshirilgan');
+      const now = new Date();
+      const isLate = now.getTime() > endsAt(attempt, test) + GRACE_MS;
+      await em.update(Attempt, attempt.id, { essay: body.text, submittedAt: now, isLate });
+      return essayReview(item, test, { ...attempt, essay: body.text, isLate });
+    });
   }
 
   @Post(':id/submit') @HttpCode(200)
@@ -110,6 +174,7 @@ export class MyController {
     @Body() body: AnswersBody,
   ): Promise<ReviewDto> {
     const { item, test } = await this.find(actor, id);
+    if (test.content.writing) throw new BadRequestException('Bu yozma topshiriq: matn yuboring');
     const total = questionsOf(test.content).length;
     const answers = parseAnswers(body.answers, total);
     return this.db.transaction(async (em) => {
@@ -131,6 +196,7 @@ export class MyController {
     const { item, test } = await this.find(actor, id);
     const attempt = await this.db.getRepository(Attempt).findOneBy({ assignmentId: id, studentId: actor.user.id });
     if (!attempt?.submittedAt) throw new NotFoundException('Natija hali yo\'q');
+    if (test.content.writing) return essayReview(item, test, attempt);
     return reviewFor(item, test, attempt.answers!, attempt.score!, attempt.isLate, this.signer);
   }
 }

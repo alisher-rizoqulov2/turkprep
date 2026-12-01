@@ -6,15 +6,15 @@ import { centerIsOpen } from '../common/center-access';
 import { Center } from '../entities/center.entity';
 import { Assignment, Attempt, Group, GroupStudent } from '../entities/learning.entities';
 import { User } from '../entities/user.entity';
-import { percent } from './scoring';
+import { meanPercent } from './scoring';
 
 /** "O'qiyapti" deb hisoblash oynasi */
 export const STUDY_DAYS = 30;
 
 export interface Activity {
   count: number;
-  score: number;
-  total: number;
+  /** Baholangan ishlar foizlarining o'rtachasi */
+  average: number | null;
   last: Date;
 }
 
@@ -28,8 +28,8 @@ export class OverviewService {
   /** O'quvchi bo'yicha topshirishlar (vazifa va mashq). centerId null: hamma markaz. */
   async activity(centerId: string | null): Promise<Map<string, Activity>> {
     const rows: (Activity & { studentId: string })[] = await this.db.query(
-      `SELECT s.student_id AS "studentId", count(*)::int AS count, sum(s.score)::int AS score,
-              sum(s.total)::int AS total, max(s.submitted_at) AS last
+      `SELECT s.student_id AS "studentId", count(*)::int AS count,
+              round(avg(s.score * 100.0 / nullif(s.total, 0)))::int AS average, max(s.submitted_at) AS last
          FROM (SELECT student_id, score, total, submitted_at FROM attempts WHERE submitted_at IS NOT NULL
                UNION ALL
                SELECT student_id, score, total, submitted_at FROM practice_attempts WHERE submitted_at IS NOT NULL) s
@@ -65,7 +65,7 @@ export class OverviewService {
         students: people.length,
         studying: people.filter((m) => studying.has(m.studentId)).length,
         assignments: own.length,
-        averagePercent: percent(done.reduce((s, a) => s + a.score!, 0), done.reduce((s, a) => s + a.total!, 0)),
+        averagePercent: meanPercent(done),
       };
     });
   }
@@ -130,7 +130,7 @@ export class OverviewService {
           isStudying: studying.has(s.id),
           groups: groups.filter((g) => members.some((m) => m.groupId === g.id && m.studentId === s.id)).map((g) => g.name),
           submissions: work?.count ?? 0,
-          averagePercent: work ? percent(work.score, work.total) : null,
+          averagePercent: work?.average ?? null,
           lastActivityAt: work?.last.toISOString() ?? null,
         };
       }),

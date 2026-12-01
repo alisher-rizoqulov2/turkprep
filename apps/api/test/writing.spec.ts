@@ -1,0 +1,202 @@
+import 'reflect-metadata';
+import { randomBytes } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AppModule, configureApp } from '../src/app.module';
+import { hashPassword } from '../src/common/password';
+import { User } from '../src/entities/user.entity';
+import { dayKey } from '../src/learning/stats';
+
+const databaseUrl = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5439/turkprep_test';
+const PASS = randomBytes(12).toString('base64url');
+const HOUR = 3_600_000;
+const ESSAY = 'Benim ailem küçük. Annem öğretmen, babam doktor.';
+
+let app: INestApplication;
+let db: DataSource;
+const http = () => request(app.getHttpServer());
+const t: Record<string, string> = {};
+const id: Record<string, string> = {};
+const auth = (token: string) => ({
+  get: (url: string) => http().get(url).auth(token, { type: 'bearer' }),
+  post: (url: string, body?: object) => http().post(url).auth(token, { type: 'bearer' }).send(body),
+  put: (url: string, body: object) => http().put(url).auth(token, { type: 'bearer' }).send(body),
+});
+const account = (username: string) => ({ username, password: PASS, fullName: 'Sinov ' + username });
+const login = async (name: string, client: string) =>
+  (await http().post('/auth/login').send({ login: name, password: PASS, client }).expect(200)).body.accessToken as string;
+const writing = (extra: object = {}) => ({
+  title: 'Ailem', level: 'A1', durationMin: 30,
+  content: { passages: [], writing: { prompt: 'Ailenizi anlatın.', minWords: 20 }, ...extra },
+});
+const reading = {
+  title: 'Okuma', level: 'A1', durationMin: 10,
+  content: { passages: [{ title: 'M', text: 'Metin.', questions: [{ prompt: 'S', options: ['a', 'b'], answer: 0 }] }] },
+};
+const publish = async (token: string, body: object) => {
+  const test = (await auth(token).post('/admin/tests', body).expect(201)).body.id as string;
+  await auth(token).post('/admin/tests/' + test + '/publish').expect(204);
+  return test;
+};
+const give = async (testId: string, extra: object = {}) =>
+  (await auth(t.teacher).post('/assignments', { testId, groupId: id.group, ...extra }).expect(201)).body.id as string;
+const essayUrl = (assignment: string) => '/assignments/' + assignment + '/essays/' + id.student;
+
+beforeAll(async () => {
+  if (!new URL(databaseUrl).pathname.endsWith('_test')) throw new Error('Test bazasi nomi _test bilan tugashi shart');
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule.register({
+      databaseUrl, jwtSecret: randomBytes(48).toString('hex'), credentialsKey: randomBytes(32).toString('hex'),
+    })],
+  })
+    .overrideProvider(ThrottlerStorage)
+    .useValue({ increment: async () => ({ totalHits: 1, timeToExpire: 0, isBlocked: false, timeToBlockExpire: 0 }) })
+    .compile();
+  app = moduleRef.createNestApplication();
+  configureApp(app);
+  await app.init();
+  db = app.get(DataSource);
+  await db.dropDatabase();
+  await db.runMigrations();
+  await db.getRepository(User).save({
+    login: 'root', passwordHash: await hashPassword(PASS), fullName: 'Root', role: 'super_admin', centerId: null,
+  });
+  t.root = await login('root', 'panel');
+  for (const code of ['alpha', 'beta']) {
+    await auth(t.root).post('/centers', { name: code, code, admin: account('admin') }).expect(201);
+    t[code] = await login(code + '.admin', 'panel');
+  }
+  const add = async (name: string, role: string) =>
+    (await auth(t.alpha).post('/users', { ...account(name), role }).expect(201)).body.id as string;
+  id.teacher = await add('ustoz', 'teacher');
+  await add('boshqa', 'teacher');
+  id.student = await add('ali', 'student');
+  id.group = (await auth(t.alpha).post('/groups', { name: 'G', teacherId: id.teacher }).expect(201)).body.id;
+  await auth(t.alpha).put('/groups/' + id.group + '/students', { studentIds: [id.student] }).expect(204);
+  t.teacher = await login('alpha.ustoz', 'panel');
+  t.other = await login('alpha.boshqa', 'panel');
+  t.student = await login('alpha.ali', 'mobile');
+}, 60_000);
+afterAll(async () => { await app?.close(); });
+
+describe('Yozma topshiriq yaratish', () => {
+  it('noto\'g\'ri tuzilma rad etiladi', async () => {
+    await auth(t.teacher).post('/admin/tests', writing({ passages: reading.content.passages })).expect(400);
+    await auth(t.teacher).post('/admin/tests', { ...reading, content: { passages: [] } }).expect(400);
+    await auth(t.teacher).post('/admin/tests', writing({ writing: { prompt: '  ', minWords: 20 } })).expect(400);
+    await auth(t.teacher).post('/admin/tests', writing({ writing: { prompt: 'x', minWords: 0 } })).expect(400);
+  });
+
+  it('turi yazma bo\'ladi va umumiy bazada bo\'lsa ham erkin mashqqa chiqmaydi', async () => {
+    const created = (await auth(t.teacher).post('/admin/tests', writing()).expect(201)).body;
+    expect(created).toMatchObject({ skill: 'yazma', questionCount: 0 });
+    await auth(t.teacher).post('/admin/tests/' + created.id + '/publish').expect(204);
+    id.test = created.id;
+    const global = await publish(t.root, writing());
+    const practice = (await auth(t.student).get('/my/practice').expect(200)).body;
+    expect(practice.some((p: { testId: string }) => p.testId === global)).toBe(false);
+    await auth(t.student).post('/my/practice/' + global + '/start').expect(404);
+  });
+});
+
+describe('Yozish va topshirish', () => {
+  it('qoralama serverda saqlanadi', async () => {
+    id.hw = await give(id.test);
+    await auth(t.student).put('/my/assignments/' + id.hw + '/draft', { text: 'erta' }).expect(409);
+    const first = (await auth(t.student).post('/my/assignments/' + id.hw + '/start').expect(200)).body;
+    expect(first.writing).toEqual({ prompt: 'Ailenizi anlatın.', minWords: 20, draft: '' });
+    await auth(t.student).put('/my/assignments/' + id.hw + '/draft', { text: 'Benim ailem' }).expect(204);
+    await auth(t.student).put('/my/assignments/' + id.hw + '/draft', { text: 'x'.repeat(10_001) }).expect(400);
+    const again = (await auth(t.student).post('/my/assignments/' + id.hw + '/start').expect(200)).body;
+    expect(again.writing.draft).toBe('Benim ailem');
+  });
+
+  it('javoblar yo\'li yopiq; bir marta topshiriladi; baho hali yo\'q', async () => {
+    await auth(t.student).post('/my/assignments/' + id.hw + '/submit', { answers: [] }).expect(400);
+    const sent = (await auth(t.student).post('/my/assignments/' + id.hw + '/essay', { text: ESSAY }).expect(200)).body;
+    expect(sent.writing).toMatchObject({ text: ESSAY, graded: false, feedback: null });
+    await auth(t.student).post('/my/assignments/' + id.hw + '/essay', { text: 'boshqa' }).expect(409);
+    await auth(t.student).put('/my/assignments/' + id.hw + '/draft', { text: 'boshqa' }).expect(409);
+  });
+
+  it('baho kutayotgan ish hech bir hisobotni buzmaydi va o\'rtachaga kirmaydi', async () => {
+    const [item] = (await auth(t.teacher).get('/assignments').expect(200)).body;
+    expect(item).toMatchObject({ skill: 'yazma', submittedCount: 1, pendingReview: 1, averagePercent: null });
+    const results = (await auth(t.teacher).get('/assignments/' + id.hw + '/results').expect(200)).body;
+    expect(results.rows[0]).toMatchObject({ status: 'done', needsReview: true, score: null });
+    const dash = (await auth(t.teacher).get('/dashboard/center').expect(200)).body;
+    expect(dash).toMatchObject({ pendingReview: 1, submissions: 1, averagePercent: null, recent: [] });
+    await auth(t.teacher).get('/groups/' + id.group + '/overview').expect(200);
+    await auth(t.teacher).get('/students/' + id.student + '/profile').expect(200);
+    const month = dayKey(new Date()).slice(0, 7);
+    const report = (await auth(t.teacher).get('/reports/monthly?month=' + month).expect(200)).body;
+    expect(report.rows[0]).toMatchObject({ completion: 100, homeworkAverage: null, done: 1 });
+    const overview = (await auth(t.student).get('/my/overview').expect(200)).body;
+    expect(overview).toMatchObject({ history: [], xp: 0, averagePercent: null });
+    await auth(t.student).get('/my/leaderboard?period=all').expect(200);
+    await auth(t.root).get('/dashboard/admin').expect(200);
+    const centers = (await auth(t.root).get('/centers').expect(200)).body;
+    await auth(t.root).get('/dashboard/centers/' + centers.find((c: { code: string }) => c.code === 'alpha').id).expect(200);
+  });
+});
+
+describe('Baholash', () => {
+  it('faqat o\'z guruhi o\'qituvchisi yoki markaz admini ko\'radi va baholaydi', async () => {
+    for (const token of [t.other, t.beta]) {
+      await auth(token).get(essayUrl(id.hw)).expect(404);
+      await auth(token).put(essayUrl(id.hw), { grade: 100, feedback: '' }).expect(404);
+    }
+    await auth(t.student).get(essayUrl(id.hw)).expect(403);
+    await auth(t.student).put(essayUrl(id.hw), { grade: 100, feedback: '' }).expect(403);
+    await auth(t.root).get(essayUrl(id.hw)).expect(403);
+    const essay = (await auth(t.teacher).get(essayUrl(id.hw)).expect(200)).body;
+    expect(essay).toMatchObject({ text: ESSAY, grade: null, minWords: 20 });
+    await auth(t.alpha).get(essayUrl(id.hw)).expect(200);
+  });
+
+  it('noto\'g\'ri ball rad etiladi, to\'g\'risi hamma joyga yetib boradi', async () => {
+    for (const grade of [-1, 101, 7.5, '80']) {
+      await auth(t.teacher).put(essayUrl(id.hw), { grade, feedback: '' }).expect(400);
+    }
+    await auth(t.teacher).put(essayUrl(id.hw), { grade: 85, feedback: '  Yaxshi yozilgan.  ' }).expect(204);
+    const mine = (await auth(t.student).get('/my/assignments/' + id.hw + '/result').expect(200)).body;
+    expect(mine).toMatchObject({ score: 85, total: 100, writing: { graded: true, feedback: 'Yaxshi yozilgan.' } });
+    const overview = (await auth(t.student).get('/my/overview').expect(200)).body;
+    // 85 ball: 9 "to'g'ri javob" = 90 XP, insho reytingni bosib ketmaydi
+    expect(overview).toMatchObject({ xp: 90, averagePercent: 85 });
+    expect(overview.history[0].skill).toBe('yazma');
+    const month = dayKey(new Date()).slice(0, 7);
+    const report = (await auth(t.teacher).get('/reports/monthly?month=' + month).expect(200)).body;
+    expect(report.rows[0].homeworkAverage).toBe(85);
+    expect((await auth(t.teacher).get('/dashboard/center').expect(200)).body.pendingReview).toBe(0);
+  });
+
+  it('o\'rtachada har bir ish teng: 1 savolli test 100 ballik insho bilan bir xil vaznda', async () => {
+    const hw = await give(await publish(t.teacher, reading));
+    await auth(t.student).post('/my/assignments/' + hw + '/start').expect(200);
+    await auth(t.student).post('/my/assignments/' + hw + '/essay', { text: 'x' }).expect(400);
+    await auth(t.student).post('/my/assignments/' + hw + '/submit', { answers: [1] }).expect(200);
+    await auth(t.teacher).get('/assignments/' + hw + '/essays/' + id.student).expect(404);
+    expect((await auth(t.teacher).get('/dashboard/center').expect(200)).body.averagePercent).toBe(43);
+    expect((await auth(t.student).get('/my/overview').expect(200)).body.averagePercent).toBe(43);
+    const centers = (await auth(t.root).get('/centers').expect(200)).body;
+    const alpha = centers.find((c: { code: string }) => c.code === 'alpha').id;
+    const view = (await auth(t.root).get('/dashboard/centers/' + alpha).expect(200)).body;
+    expect(view.studentRows[0].averagePercent).toBe(43);
+  });
+
+  it('ochiq imtihonda baho va izoh yopilgunicha ko\'rinmaydi', async () => {
+    const test = await publish(t.teacher, writing());
+    const dueAt = new Date(Date.now() + HOUR).toISOString();
+    const exam = await give(test, { kind: 'exam', dueAt });
+    await auth(t.student).post('/my/assignments/' + exam + '/start').expect(200);
+    await auth(t.student).post('/my/assignments/' + exam + '/essay', { text: ESSAY }).expect(200);
+    await auth(t.teacher).put(essayUrl(exam), { grade: 70, feedback: 'MAXFIY-IZOH' }).expect(204);
+    const hidden = (await auth(t.student).get('/my/assignments/' + exam + '/result').expect(200)).body;
+    expect(hidden).toMatchObject({ hiddenUntil: dueAt, score: 0, writing: { graded: false, feedback: null } });
+    expect(JSON.stringify(hidden)).not.toContain('MAXFIY-IZOH');
+  });
+});

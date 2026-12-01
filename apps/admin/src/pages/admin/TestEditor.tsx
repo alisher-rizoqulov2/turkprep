@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Passage, Question, TestDto, TestSkill } from '@turkprep/shared';
+import type { Passage, Question, TestDto, TestSkill, WritingTask } from '@turkprep/shared';
 import { AudioField } from '../../audio';
 import { api } from '../../api';
 import { PageHead } from '../../ui';
@@ -8,8 +8,13 @@ import { PageHead } from '../../ui';
 const newQuestion = (): Question => ({ prompt: '', options: ['', '', ''], answer: -1 });
 const newPassage = (): Passage => ({ title: '', text: '', questions: [newQuestion()] });
 
-function problem(title: string, listening: boolean, passages: Passage[]): string {
+function problem(title: string, skill: TestSkill, passages: Passage[], task: WritingTask): string {
   if (!title.trim()) return 'Test nomini yozing';
+  if (skill === 'yazma') {
+    if (!task.prompt.trim()) return 'Topshiriq matnini yozing';
+    return Number.isInteger(task.minWords) && task.minWords >= 1 && task.minWords <= 1000 ? '' : "Eng kam so'z soni 1 dan 1000 gacha bo'lsin";
+  }
+  const listening = skill === 'dinleme';
   let number = 0;
   for (const [i, p] of passages.entries()) {
     if (!p.title.trim()) return `${i + 1}-qismning sarlavhasi bo'sh`;
@@ -28,12 +33,14 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
   const [title, setTitle] = useState(test?.title ?? '');
   const [level, setLevel] = useState(test?.level ?? 'B1');
   const [duration, setDuration] = useState(test?.durationMin ?? 20);
-  const [passages, setPassages] = useState<Passage[]>(test?.content.passages ?? [newPassage()]);
+  const [passages, setPassages] = useState<Passage[]>(test?.content.passages.length ? test.content.passages : [newPassage()]);
+  const [task, setTask] = useState<WritingTask>(test?.content.writing ?? { prompt: '', minWords: 50 });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [skill, setSkill] = useState<TestSkill>(test?.skill ?? 'okuma');
   const listening = skill === 'dinleme';
-  const snapshot = JSON.stringify([skill, title, level, duration, passages]);
+  const writing = skill === 'yazma';
+  const snapshot = JSON.stringify([skill, title, level, duration, passages, task]);
   const [initial] = useState(snapshot);
 
   const setPassage = (i: number, patch: Partial<Passage>) =>
@@ -42,14 +49,15 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
     setPassage(i, { questions: passages[i].questions.map((q, n) => (n === j ? { ...q, ...patch } : q)) });
 
   async function save() {
-    const invalid = problem(title, listening, passages);
+    const invalid = problem(title, skill, passages, task);
     if (invalid) return setError(invalid);
     setBusy(true);
     setError('');
     try {
       // Okuma'ga qaytarilgan bo'lsa, oldin yuklangan audio testga ulanib qolmasin
       const clean = listening ? passages : passages.map(({ audioId: _, ...p }) => p);
-      const body = { title, level, durationMin: duration, content: { passages: clean } };
+      const content = writing ? { passages: [], writing: task } : { passages: clean };
+      const body = { title, level, durationMin: duration, content };
       await api(test ? 'PUT' : 'POST', test ? `/admin/tests/${test.id}` : '/admin/tests', body);
       onClose();
     } catch (e) {
@@ -77,6 +85,7 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
             <select value={skill} onChange={(e) => setSkill(e.target.value as TestSkill)}>
               <option value="okuma">O'qish (Okuma)</option>
               <option value="dinleme">Tinglash (Dinleme)</option>
+              <option value="yazma">Yozish (Yazma)</option>
             </select>
           </label>
           <label><span>Test nomi</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} /></label>
@@ -91,7 +100,21 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
           </div>
         </div>
 
-        {passages.map((p, i) => (
+        {writing && (
+          <div className="card pad fields">
+            <label>
+              <span>Topshiriq (o'quvchi shuni ko'radi)</span>
+              <textarea rows={6} maxLength={3000} value={task.prompt} onChange={(e) => setTask({ ...task, prompt: e.target.value })} />
+            </label>
+            <label>
+              <span>Eng kam so'z soni</span>
+              <input type="number" min={1} max={1000} value={task.minWords} onChange={(e) => setTask({ ...task, minWords: Number(e.target.value) })} />
+            </label>
+            <p className="muted">Yozma ishni o'qituvchi tekshirib, 0–100 ball qo'yadi. U erkin mashqqa chiqmaydi, faqat vazifa yoki imtihon qilib beriladi.</p>
+          </div>
+        )}
+
+        {!writing && passages.map((p, i) => (
           <div className="card pad fields" key={i}>
             <div className="row between">
               <h3>{i + 1}-{listening ? 'audio' : 'matn'}</h3>
@@ -138,7 +161,7 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
           </div>
         ))}
         <div className="row between">
-          <button className="ghost" onClick={() => setPassages([...passages, newPassage()])}>+ Yana {listening ? 'audio' : 'matn'} qo'shish</button>
+          {writing ? <span /> : <button className="ghost" onClick={() => setPassages([...passages, newPassage()])}>+ Yana {listening ? 'audio' : 'matn'} qo'shish</button>}
           <button onClick={save} disabled={busy}>Saqlash</button>
         </div>
       </div>

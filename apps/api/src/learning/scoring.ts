@@ -3,7 +3,13 @@ import type { ExamDto, Question, ReviewDto, TestContent, TestSkill } from '@turk
 export const questionsOf = (content: TestContent): Question[] => content.passages.flatMap((p) => p.questions);
 
 export const skillOf = (content: TestContent): TestSkill =>
-  content.passages.some((p) => p.audioId) ? 'dinleme' : 'okuma';
+  content.writing ? 'yazma' : content.passages.some((p) => p.audioId) ? 'dinleme' : 'okuma';
+
+/** O'rtacha natijada har bir ish teng: 100 ballik insho 5 savolli testni bosib ketmaydi. Baholanmagani kirmaydi. */
+export function meanPercent(list: { score: number | null; total: number | null }[]): number | null {
+  const values = list.flatMap((a) => (a.score !== null && a.total ? [(a.score / a.total) * 100] : []));
+  return values.length ? Math.round(values.reduce((n, v) => n + v, 0) / values.length) : null;
+}
 
 export const percent = (part: number, whole: number): number | null =>
   whole > 0 ? Math.round((part / whole) * 100) : null;

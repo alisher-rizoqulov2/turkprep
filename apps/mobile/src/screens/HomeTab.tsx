@@ -10,6 +10,8 @@ export function HomeTab(props: { me: MeDto; open: Open; goTab: (tab: TabId) => v
   const assignments = useLoad<MyAssignmentDto[]>('/my/assignments');
   const data = overview.data;
   const pending = assignments.data?.filter((a) => a.status !== 'done' && !a.isOverdue) ?? [];
+  // Topshirilgan, lekin o'qituvchi hali baholamagan yozma ishlar tarixda ko'rinmaydi
+  const waiting = assignments.data?.filter((a) => a.skill === 'yazma' && a.status === 'done' && a.score === null) ?? [];
   const firstName = props.me.fullName.split(' ')[0];
 
   return (
@@ -67,7 +69,7 @@ export function HomeTab(props: { me: MeDto; open: Open; goTab: (tab: TabId) => v
           <View style={[ui.flex, { gap: 3 }]}>
             <Text style={ui.cardTitle}>{a.title}</Text>
             {a.kind === 'exam' ? <Badge label="IMTIHON" tone="red" /> : null}
-            <Text style={ui.muted}>{a.skill === 'dinleme' ? 'Tinglash · ' : ''}{a.questionCount} savol · {a.durationMin} daqiqa{a.dueAt ? ` · ${formatDate(a.dueAt)} gacha` : ''}</Text>
+            <Text style={ui.muted}>{a.skill === 'yazma' ? 'Yozma ish' : `${a.skill === 'dinleme' ? 'Tinglash · ' : ''}${a.questionCount} savol`} · {a.durationMin} daqiqa{a.dueAt ? ` · ${formatDate(a.dueAt)} gacha` : ''}</Text>
             {a.isUpcoming && a.opensAt ? <Badge label={`${formatDate(a.opensAt)} da ochiladi`} tone="amber" /> : null}
             {a.status === 'started' ? <Badge label="Davom ettiring" tone="amber" /> : null}
           </View>
@@ -75,6 +77,18 @@ export function HomeTab(props: { me: MeDto; open: Open; goTab: (tab: TabId) => v
         </Pressable>
       ))}
       {assignments.error ? <Loading error={assignments.error} onRetry={assignments.reload} /> : null}
+
+      {waiting.length > 0 ? <Section title="Tekshirilmoqda" /> : null}
+      {waiting.map((a) => (
+        <Pressable key={a.id} style={[ui.card, ui.row]} onPress={() => props.open({ kind: 'assignment', id: a.id, done: true })} accessibilityRole="button">
+          <IconBubble name="create-outline" tint={colors.amber} background={colors.amberSoft} />
+          <View style={[ui.flex, { gap: 3 }]}>
+            <Text style={ui.cardTitle}>{a.title}</Text>
+            <Text style={ui.muted}>Topshirildi, baho kutilmoqda</Text>
+          </View>
+          <Icon name="chevron-forward" size={20} color={colors.faint} />
+        </Pressable>
+      ))}
 
       <Section title="Tezkor kirish" />
       <View style={ui.grid}>

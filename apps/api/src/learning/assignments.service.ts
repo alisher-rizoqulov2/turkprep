@@ -4,7 +4,7 @@ import { DataSource, In, IsNull, Not } from 'typeorm';
 import type { AssignmentDto } from '@turkprep/shared';
 import { Assignment, Attempt, Group, GroupStudent, Test } from '../entities/learning.entities';
 import { stateOf } from './progress';
-import { percent } from './scoring';
+import { meanPercent, skillOf } from './scoring';
 
 @Injectable()
 export class AssignmentsService {
@@ -38,10 +38,9 @@ export class AssignmentsService {
         dueAt: a.dueAt?.toISOString() ?? null,
         studentCount: people.size,
         submittedCount: done.length,
-        averagePercent: percent(
-          done.reduce((s, t) => s + t.score!, 0),
-          done.reduce((s, t) => s + t.total!, 0),
-        ),
+        skill: skillOf(tests.find((t) => t.id === a.testId)!.content),
+        pendingReview: done.filter((t) => t.score === null).length,
+        averagePercent: meanPercent(done),
       };
     });
   }

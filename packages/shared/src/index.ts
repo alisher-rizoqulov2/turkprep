@@ -45,7 +45,26 @@ export interface Question {
   explanation?: string;
 }
 
-export type TestSkill = 'okuma' | 'dinleme';
+export type TestSkill = 'okuma' | 'dinleme' | 'yazma';
+
+/** Yozma topshiriq: o'quvchi matn yozadi, o'qituvchi 0-100 ball qo'yadi */
+export interface WritingTask {
+  prompt: string;
+  minWords: number;
+}
+
+/** O'qituvchi tekshiradigan bitta yozma ish */
+export interface EssayDto {
+  studentId: string;
+  fullName: string;
+  prompt: string;
+  minWords: number;
+  text: string;
+  submittedAt: string;
+  isLate: boolean;
+  grade: number | null;
+  feedback: string | null;
+}
 
 export interface Passage {
   title: string;
@@ -56,7 +75,9 @@ export interface Passage {
 }
 
 export interface TestContent {
+  /** Yozma topshiriqda bo\'sh */
   passages: Passage[];
+  writing?: WritingTask;
 }
 
 export interface TestSummaryDto {
@@ -101,12 +122,17 @@ export interface AssignmentDto {
   dueAt: string | null;
   studentCount: number;
   submittedCount: number;
+  skill: TestSkill;
+  /** Baho kutayotgan yozma ishlar */
+  pendingReview: number;
   averagePercent: number | null;
 }
 
 export type AttemptStatus = 'new' | 'started' | 'done';
 
 export interface ResultRowDto {
+  /** Yozma ish topshirilgan, baho hali qo\'yilmagan */
+  needsReview: boolean;
   studentId: string;
   fullName: string;
   login: string;
@@ -185,6 +211,8 @@ export interface CenterRowDto {
 }
 
 export interface CenterDashboardDto {
+  /** Baho kutayotgan yozma ishlar */
+  pendingReview: number;
   students: number;
   studying: number;
   /** O'qituvchi uchun har doim 0: u faqat o'z guruhlarini ko'radi */
@@ -234,6 +262,7 @@ export interface ExamDto {
   secondsLeft: number;
   /** audioUrl: server manziliga qo'shiladigan imzolangan yo'l */
   passages: { title: string; text: string; audioUrl?: string; questions: { prompt: string; options: string[] }[] }[];
+  writing?: WritingTask & { draft: string };
   /** Audioni necha marta eshitish mumkin; null = cheklovsiz */
   maxPlays: number | null;
 }
@@ -241,6 +270,8 @@ export interface ExamDto {
 export interface ReviewDto {
   /** Imtihon yopilmagan: javoblar shu vaqtda ochiladi, questions bo'sh */
   hiddenUntil?: string | null;
+  /** Yozma ish: graded false bo'lsa score/total ma'nosiz. Imtihon ochiq turganda baho ko'rsatilmaydi. */
+  writing?: { prompt: string; text: string; graded: boolean; feedback: string | null };
   /** Dinleme tahlili: audio va uning matni. Javoblar yopiq turganda bo'lmaydi. */
   listening?: { title: string; audioUrl: string; transcript: string }[];
   score: number;

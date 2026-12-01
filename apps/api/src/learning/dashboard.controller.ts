@@ -7,7 +7,7 @@ import { Attempt, Test } from '../entities/learning.entities';
 import { User } from '../entities/user.entity';
 import { InsightsService } from './insights.service';
 import { OverviewService, studiedRecently } from './overview.service';
-import { percent } from './scoring';
+import { meanPercent } from './scoring';
 import { TeachingService } from './teaching.service';
 
 @Controller('dashboard')
@@ -59,7 +59,7 @@ export class DashboardController {
           order: { submittedAt: 'DESC' },
         })
       : [];
-    const latest = done.slice(0, 8);
+    const latest = done.filter((a) => a.score !== null).slice(0, 8);
     const names = latest.length ? await users.findBy({ centerId, id: In(latest.map((a) => a.studentId)) }) : [];
     const tests = assignments.length
       ? await this.db.getRepository(Test).findBy({ id: In(assignments.map((a) => a.testId)) })
@@ -87,7 +87,8 @@ export class DashboardController {
       groups: groups.length,
       assignments: assignments.length,
       submissions: done.length,
-      averagePercent: percent(done.reduce((s, a) => s + a.score!, 0), done.reduce((s, a) => s + a.total!, 0)),
+      pendingReview: done.filter((a) => a.score === null).length,
+      averagePercent: meanPercent(done),
       recent: latest.map((a) => {
         const testId = assignments.find((x) => x.id === a.assignmentId)!.testId;
         return {

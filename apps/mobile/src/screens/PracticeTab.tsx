@@ -76,10 +76,12 @@ export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => vo
       <Chips
         value={props.skill}
         onChange={(next) => { setLevel('all'); props.onSkill(next); }}
-        options={SKILLS.map((s) => ({ value: s.id, label: s.label, icon: s.icon, count: s.ready ? data?.filter((t) => t.skill === s.id).length : undefined }))}
+        options={SKILLS.map((s) => ({ value: s.id, label: s.label, icon: s.icon, count: s.ready && s.id !== 'yazma' ? data?.filter((t) => t.skill === s.id).length : undefined }))}
       />
-      {!skill.ready ? (
-        <Empty icon={skill.icon} title={`${skill.label}: tez kunda`} text={`${skill.hint} bo'limi ustida ishlayapmiz. Hozircha Okuma va Dinleme tayyor.`} />
+      {skill.id === 'yazma' ? (
+        <Empty icon={skill.icon} title="Yozma ishlar vazifada" text={"Yozma ishni o'qituvchi tekshiradi. U sizga berilganda Bosh sahifadagi \"Vazifalarim\"da chiqadi."} />
+      ) : !skill.ready ? (
+        <Empty icon={skill.icon} title={`${skill.label}: tez kunda`} text={`${skill.hint} bo'limi ustida ishlayapmiz. Hozircha Okuma, Dinleme va Yazma tayyor.`} />
       ) : (
         <>
           <View style={styles.search}>

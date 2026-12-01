@@ -43,12 +43,32 @@ export function ReviewScreen(props: { path: string; initial: ReviewDto | null; o
   return (
     <ScrollView contentContainerStyle={styles.list}>
       <View style={styles.scoreBox}>
-        <Text style={styles.score}>{review.score}/{review.total}</Text>
+        <Text style={styles.score}>{review.writing && !review.writing.graded ? '✓' : `${review.score}/${review.total}`}</Text>
         <Text style={styles.scoreSub}>
-          {Math.round((review.score / review.total) * 100)}% to'g'ri{review.isLate ? ' · kech topshirildi' : ''}
+          {review.writing
+            ? review.writing.graded ? "O'qituvchi bahosi" : 'Topshirildi. Baho hali yo\'q'
+            : `${Math.round((review.score / review.total) * 100)}% to'g'ri`}
+          {review.isLate ? ' · kech topshirildi' : ''}
         </Text>
       </View>
-      {review.hiddenUntil ? (
+      {review.writing ? (
+        <>
+          {review.writing.feedback ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>O'qituvchi izohi</Text>
+              <Text style={styles.passage}>{review.writing.feedback}</Text>
+            </View>
+          ) : null}
+          <View style={styles.card}>
+            <Text style={styles.cardMeta}>{review.writing.prompt}</Text>
+            <Text style={styles.passage} selectable>{review.writing.text || 'Matn yozilmagan'}</Text>
+          </View>
+          {review.hiddenUntil ? (
+            <Text style={styles.text}>Baho imtihon yopilgach ({new Date(review.hiddenUntil).toLocaleString('ru-RU')}) ko'rinadi.</Text>
+          ) : null}
+        </>
+      ) : null}
+      {review.hiddenUntil && !review.writing ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Imtihon qabul qilindi ✓</Text>
           <Text style={styles.text}>

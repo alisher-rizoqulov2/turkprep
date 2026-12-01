@@ -22,6 +22,7 @@ import { ResultsService } from './learning/results.service';
 import { OverviewService } from './learning/overview.service';
 import { MAX_AUDIO_BYTES, MediaController } from './learning/media.controller';
 import { MediaSigner } from './learning/media-signer';
+import { SpeechService } from './learning/speech.service';
 import { StudentController } from './learning/student.controller';
 import { AdminTestsController, LibraryController } from './learning/tests.controller';
 import { HealthController } from './health.controller';
@@ -55,6 +56,7 @@ export class AppModule {
         InsightsService,
         { provide: CredentialsVault, useValue: vault },
         { provide: MediaSigner, useValue: new MediaSigner(config.jwtSecret) },
+        { provide: SpeechService, useValue: new SpeechService() },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],

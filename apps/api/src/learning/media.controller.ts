@@ -1,13 +1,16 @@
 import {
-  BadRequestException, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe,
+  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe,
   Post, Query, Req, Res,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { IsString, Matches, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
 import { DataSource, IsNull } from 'typeorm';
 import { Actor, CurrentActor, Public, Roles } from '../auth/decorators';
 import { Media } from '../entities/media.entity';
 import { MediaSigner } from './media-signer';
+import { MAX_SPEECH_CHARS, SpeechService } from './speech.service';
 
 export const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 /** Server diski kichik: har bir markaz va umumiy baza uchun chegara */
@@ -22,11 +25,18 @@ export function audioMime(data: Buffer): 'audio/mpeg' | 'audio/mp4' | null {
   return null;
 }
 
+class SpeechBody {
+  @IsString() @Matches(/\S/, { message: 'Avval matnni yozing' })
+  @MaxLength(MAX_SPEECH_CHARS, { message: `Matn ${MAX_SPEECH_CHARS} belgidan oshmasin` })
+  text: string;
+}
+
 @Controller('media')
 export class MediaController {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly signer: MediaSigner,
+    private readonly speech: SpeechService,
   ) {}
 
   @Roles('super_admin', 'center_admin', 'teacher')
@@ -36,6 +46,21 @@ export class MediaController {
     if (!Buffer.isBuffer(data)) throw new BadRequestException('MP3 yoki M4A fayl yuboring');
     const mime = audioMime(data);
     if (!mime) throw new BadRequestException("Fayl MP3 yoki M4A audio emas");
+    return this.store(actor, mime, data);
+  }
+
+  /** O'qituvchi yozgan turkcha matndan audio */
+  @Roles('super_admin', 'center_admin', 'teacher')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Post('speech')
+  async generate(@CurrentActor() actor: Actor, @Body() body: SpeechBody): Promise<{ id: string; size: number }> {
+    const data = await this.speech.synthesize(body.text.trim());
+    const mime = audioMime(data);
+    if (!mime || data.length > MAX_AUDIO_BYTES) throw new BadRequestException('Audio juda uzun chiqdi. Matnni qisqartiring');
+    return this.store(actor, mime, data);
+  }
+
+  private async store(actor: Actor, mime: string, data: Buffer): Promise<{ id: string; size: number }> {
     const centerId = actor.user.centerId;
     const repo = this.db.getRepository(Media);
     const used = (await repo.sum('size', { centerId: centerId ?? IsNull() })) ?? 0;

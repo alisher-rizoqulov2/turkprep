@@ -5,6 +5,7 @@ import { Loading, useLoad } from './ui';
 export const SKILL_LABEL = { okuma: "O'qish", dinleme: 'Tinglash' } as const;
 
 const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_CHARS = 3000;
 
 /** Link imzolangan va vaqtinchalik, shuning uchun har ochilganda serverdan olinadi */
 export function AudioPreview({ id }: { id: string }) {
@@ -14,9 +15,27 @@ export function AudioPreview({ id }: { id: string }) {
     : <Loading error={error} />;
 }
 
-export function AudioField({ audioId, onChange }: { audioId?: string; onChange: (id: string) => void }) {
+export function AudioField({ audioId, text, onChange }: { audioId?: string; text: string; onChange: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** Audio qaysi matndan yaratilgan; fayl yuklangan bo'lsa null */
+  const [madeFrom, setMadeFrom] = useState<string | null>(null);
+
+  async function generate() {
+    const source = text.trim();
+    if (!source) return setError('Avval audio matnini yozing');
+    if (source.length > MAX_CHARS) return setError(`Matn ${MAX_CHARS} belgidan oshmasin. Uni ikki qismga bo'ling`);
+    setBusy(true);
+    setError('');
+    try {
+      onChange((await api<{ id: string }>('POST', '/media/speech', { text: source })).id);
+      setMadeFrom(source);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
@@ -29,6 +48,7 @@ export function AudioField({ audioId, onChange }: { audioId?: string; onChange: 
     setError('');
     try {
       onChange((await api<{ id: string }>('POST', '/media', new Blob([file], { type }))).id);
+      setMadeFrom(null);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -38,11 +58,20 @@ export function AudioField({ audioId, onChange }: { audioId?: string; onChange: 
 
   return (
     <div className="fields">
+      <div className="row">
+        <button type="button" className="ghost" onClick={generate} disabled={busy}>
+          {madeFrom !== null ? 'Audioni qayta yaratish' : 'Matndan audio yaratish'}
+        </button>
+        <span className="muted">Ovoz sintetik (robotga o'xshaydi). Imtihon uchun odam o'qigan fayl yaxshiroq.</span>
+      </div>
+      {madeFrom !== null && madeFrom !== text.trim() && (
+        <p className="notice warn">Matn o'zgardi. Audio hali eski matnni o'qiydi.</p>
+      )}
       <label>
-        <span>{audioId ? 'Audioni almashtirish' : 'Audio fayl'} (MP3 yoki M4A, 3 MB gacha)</span>
+        <span>Yoki tayyor fayl {audioId ? 'bilan almashtiring' : 'yuklang'} (MP3 yoki M4A, 3 MB gacha)</span>
         <input type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4" onChange={pick} disabled={busy} />
       </label>
-      {busy && <span className="muted">Yuklanmoqda…</span>}
+      {busy && <span className="muted">Kuting…</span>}
       {error && <p className="error" role="alert">{error}</p>}
       {audioId && <AudioPreview key={audioId} id={audioId} />}
     </div>

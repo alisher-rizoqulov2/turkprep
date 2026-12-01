@@ -10,6 +10,7 @@ import { hashPassword } from '../src/common/password';
 import { User } from '../src/entities/user.entity';
 import { audioMime } from '../src/learning/media.controller';
 import { MediaSigner } from '../src/learning/media-signer';
+import { SpeechService } from '../src/learning/speech.service';
 
 const databaseUrl = process.env.TEST_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5439/turkprep_test';
 const PASS = randomBytes(12).toString('base64url');
@@ -19,6 +20,8 @@ const AUDIO = Buffer.concat([Buffer.from('ID3'), Buffer.from(Array.from({ length
 const TRANSCRIPT = 'MAXFIY-TRANSKRIPT';
 
 let app: INestApplication;
+/** Testda haqiqiy ovoz dasturi shart emas: yuborilgan matnlar yozib boriladi */
+const spoken: string[] = [];
 const http = () => request(app.getHttpServer());
 const t: Record<string, string> = {};
 const id: Record<string, string> = {};
@@ -46,6 +49,8 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.register({ databaseUrl, jwtSecret: SECRET, credentialsKey: randomBytes(32).toString('hex') })],
   })
+    .overrideProvider(SpeechService)
+    .useValue({ synthesize: async (text: string) => { spoken.push(text); return AUDIO; } })
     .overrideProvider(ThrottlerStorage)
     .useValue({ increment: async () => ({ totalHits: 1, timeToExpire: 0, isBlocked: false, timeToBlockExpire: 0 }) })
     .compile();
@@ -114,6 +119,32 @@ describe('Audio fayl', () => {
     expect(Buffer.compare(part.body, AUDIO.subarray(3, 13))).toBe(0);
     expect(part.headers['content-range']).toBe('bytes 3-12/' + AUDIO.length);
     await http().get(url).set('Range', 'bytes=9999-').expect(416);
+  });
+});
+
+describe('Matndan audio', () => {
+  it('xodim yaratadi, audio o\'z markaziga tegishli bo\'ladi', async () => {
+    const made = (await auth(t.teacher).post('/media/speech', { text: '  Merhaba, nasılsın?  ' }).expect(201)).body;
+    expect(spoken).toEqual(['Merhaba, nasılsın?']);
+    await auth(t.teacher).get('/media/' + made.id + '/link').expect(200);
+    await auth(t.beta).get('/media/' + made.id + '/link').expect(404);
+    await auth(t.teacher).post('/admin/tests', body([passage({ audioId: made.id })])).expect(201);
+  });
+
+  it('o\'quvchi yarata olmaydi; bo\'sh va juda uzun matn rad etiladi', async () => {
+    await auth(t.student).post('/media/speech', { text: 'Merhaba' }).expect(403);
+    await http().post('/media/speech').send({ text: 'Merhaba' }).expect(401);
+    await auth(t.teacher).post('/media/speech', { text: '   ' }).expect(400);
+    await auth(t.teacher).post('/media/speech', { text: 'a'.repeat(3001) }).expect(400);
+    await auth(t.teacher).post('/media/speech', {}).expect(400);
+    expect(spoken).toHaveLength(1);
+  });
+
+  it('ovoz dasturi bo\'lmasa tushunarli xato qaytadi, server yiqilmaydi', async () => {
+    const broken = new SpeechService('turkprep-yoq-dastur', 'turkprep-yoq-dastur');
+    for (let i = 0; i < 3; i++) {
+      await expect(broken.synthesize('x'.repeat(2000))).rejects.toMatchObject({ status: 503 });
+    }
   });
 });
 

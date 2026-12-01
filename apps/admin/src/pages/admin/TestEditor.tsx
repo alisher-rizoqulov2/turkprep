@@ -102,11 +102,11 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
               )}
             </div>
             <label><span>Sarlavha</span><input value={p.title} onChange={(e) => setPassage(i, { title: e.target.value })} /></label>
-            {listening && <AudioField audioId={p.audioId} onChange={(audioId) => setPassage(i, { audioId })} />}
             <label>
-              <span>{listening ? "Audio matni (ixtiyoriy; o'quvchi faqat topshirgandan keyin ko'radi)" : "O'qish matni (turkcha)"}</span>
-              <textarea rows={listening ? 4 : 8} lang="tr" value={p.text} onChange={(e) => setPassage(i, { text: e.target.value })} />
+              <span>{listening ? "Audio matni, turkcha (o'quvchi faqat topshirgandan keyin ko'radi)" : "O'qish matni (turkcha)"}</span>
+              <textarea rows={listening ? 5 : 8} lang="tr" value={p.text} onChange={(e) => setPassage(i, { text: e.target.value })} />
             </label>
+            {listening && <AudioField audioId={p.audioId} text={p.text} onChange={(audioId) => setPassage(i, { audioId })} />}
 
             {p.questions.map((q, j) => (
               <div className="question" key={j}>

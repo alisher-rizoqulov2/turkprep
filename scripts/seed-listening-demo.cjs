@@ -6,10 +6,8 @@
 //   node scripts/seed-listening-demo.cjs --check     matnlarni tekshirish
 //   node scripts/seed-listening-demo.cjs             qoralama qilib qo'shish
 //   node scripts/seed-listening-demo.cjs --publish   qo'shib e'lon qilish
+//   node scripts/seed-listening-demo.cjs --replace   mavjud sinov testlarining audiosini qayta yaratish
 const { createRequire } = require('module');
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
 const path = require('path');
 
 const items = require('../content/dinleme/sinov.cjs');
@@ -31,17 +29,9 @@ req('reflect-metadata');
 const dist = (p) => req(path.join(api, 'dist', p));
 const publish = process.argv.includes('--publish');
 
-function speak(item, dir) {
-  const wav = path.join(dir, item.file + '.wav');
-  const mp3 = path.join(dir, item.file + '.mp3');
-  // Sekinroq nutq (daqiqasiga 130 so'z): til o'rganuvchi uchun
-  execFileSync('espeak-ng', ['-v', 'tr', '-s', '130', '-g', '6', '-w', wav, '--stdin'], { input: item.text });
-  execFileSync('lame', ['--quiet', '-m', 'm', '-b', '48', wav, mp3]);
-  return fs.readFileSync(mp3);
-}
-
 (async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dinleme-'));
+  const { SpeechService } = dist('learning/speech.service');
+  const speech = new SpeechService();
   const source = dist('data-source').default;
   await source.initialize();
   try {
@@ -50,12 +40,22 @@ function speak(item, dir) {
     const { audioMime, MAX_AUDIO_BYTES } = dist('learning/media.controller');
     for (const item of items) {
       const title = `${item.level} · ${item.title} (sinov audio)`;
-      if (await source.getRepository(Test).existsBy({ title })) {
+      const existing = await source.getRepository(Test).findOneBy({ title });
+      const replace = process.argv.includes('--replace');
+      if (existing && !replace) {
         console.log('bor, o\'tkazildi: ' + title);
         continue;
       }
-      const data = speak(item, dir);
+      if (!existing && replace) continue;
+      const data = await speech.synthesize(item.text);
       if (audioMime(data) !== 'audio/mpeg' || data.length > MAX_AUDIO_BYTES) throw new Error(title + ': audio yaroqsiz');
+      if (existing) {
+        // Faqat fayl almashadi: test, vazifa va natijalar o'z joyida qoladi
+        const id = existing.content.passages[0].audioId;
+        await source.getRepository(Media).update({ id }, { data, size: data.length });
+        console.log(`audio yangilandi: ${title} (${Math.round(data.length / 6000)} soniya)`);
+        continue;
+      }
       await source.transaction(async (em) => {
         const media = await em.save(Media, em.create(Media, {
           centerId: null, createdBy: null, mime: 'audio/mpeg', size: data.length, data,
@@ -76,7 +76,6 @@ function speak(item, dir) {
     }
   } finally {
     await source.destroy();
-    fs.rmSync(dir, { recursive: true, force: true });
   }
 })().catch((e) => {
   console.error('XATO: ' + e.message);

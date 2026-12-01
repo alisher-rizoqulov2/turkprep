@@ -28,6 +28,8 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
   const [passages, setPassages] = useState<Passage[]>(test?.content.passages ?? [newPassage()]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const snapshot = JSON.stringify([title, level, duration, passages]);
+  const [initial] = useState(snapshot);
 
   const setPassage = (i: number, patch: Partial<Passage>) =>
     setPassages((all) => all.map((p, n) => (n === i ? { ...p, ...patch } : p)));
@@ -51,7 +53,7 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
   }
 
   const cancel = () => {
-    if (confirm('Saqlanmagan o\'zgarishlar yo\'qoladi. Chiqilsinmi?')) onClose();
+    if (snapshot === initial || confirm('Saqlanmagan o\'zgarishlar yo\'qoladi. Chiqilsinmi?')) onClose();
   };
 
   return (

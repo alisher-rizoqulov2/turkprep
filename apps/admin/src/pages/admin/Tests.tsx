@@ -51,7 +51,7 @@ export function Tests({ center = false }: { center?: boolean }) {
                     <td><b>{t.title}</b>{t.assignmentCount > 0 && <div className="muted">{t.assignmentCount} ta vazifada</div>}</td>
                     <td><Badge>{t.level}</Badge></td>
                     <td>{t.questionCount}</td>
-                    <td>{t.durationMin} daq</td>
+                    <td>{t.durationMin}&nbsp;daq</td>
                     <td>{t.isPublished ? <Badge tone="green">E'lon qilingan</Badge> : <Badge tone="amber">Qoralama</Badge>}</td>
                     <td>
                       <div className="row">

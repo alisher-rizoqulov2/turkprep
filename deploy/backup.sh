@@ -6,6 +6,8 @@ set -euo pipefail
 umask 077
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+# Chaqiruvchining papkasiga bu foydalanuvchi kira olmasligi mumkin (find shunda xato beradi)
+cd "$APP_DIR"
 OUT="${BACKUP_DIR:-/var/backups/turkprep}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 

@@ -21,7 +21,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://DOMEN/api"
+        "EXPO_PUBLIC_API_URL": "https://3-25-205-108.sslip.io/api"
       }
     }
   }

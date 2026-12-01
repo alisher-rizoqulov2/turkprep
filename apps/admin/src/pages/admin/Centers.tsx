@@ -10,7 +10,6 @@ const SettingsFields = ({ center }: { center?: CenterDto }) => (
     <div className="two">
       <Field label="Amal qilish muddati (bo'sh = cheksiz)" name="expiresAt" type="date" defaultValue={center?.expiresAt ?? ''} />
       <Field label="O'quvchilar limiti (bo'sh = cheksiz)" name="studentLimit" type="number" min={0} defaultValue={center?.studentLimit ?? ''} />
-      <Field label="Oylik AI tekshiruv limiti" name="aiMonthlyLimit" type="number" min={0} required defaultValue={center?.aiMonthlyLimit ?? 0} />
       <Field label="O'quvchi uchun qurilmalar soni" name="maxStudentDevices" type="number" min={1} max={10} required defaultValue={center?.maxStudentDevices ?? 1} />
     </div>
     <label className="check">
@@ -23,7 +22,6 @@ const SettingsFields = ({ center }: { center?: CenterDto }) => (
 const settings = (v: Record<string, string>) => ({
   expiresAt: v.expiresAt || null,
   studentLimit: numberOrNull(v.studentLimit),
-  aiMonthlyLimit: Number(v.aiMonthlyLimit),
   maxStudentDevices: Number(v.maxStudentDevices),
   forcePasswordChange: v.forcePasswordChange === 'on',
 });

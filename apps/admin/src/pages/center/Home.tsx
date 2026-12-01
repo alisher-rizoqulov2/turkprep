@@ -1,5 +1,6 @@
 import type { CenterDashboardDto } from '@turkprep/shared';
 import { Badge, Empty, formatDate, Loading, PageHead, Percent, Stat, useLoad } from '../../ui';
+import { GroupTable } from '../GroupTable';
 
 const STEPS = [
   { href: '#/students', title: "1. O'quvchi qo'shing", text: "Bittalab yoki Excel'dan ko'chirib." },
@@ -11,11 +12,13 @@ export function CenterHome({ isTeacher }: { isTeacher: boolean }) {
   const { data, error } = useLoad<CenterDashboardDto>('/dashboard/center');
   return (
     <>
-      <PageHead title="Bosh sahifa" sub="Umumiy holat va e'tibor talab qiladigan o'quvchilar" />
+      <PageHead title="Bosh sahifa" sub={"\"O'qiyapti\" — faol va oxirgi 30 kunda kamida bitta test topshirgan o'quvchi"} />
       {!data ? <Loading error={error} /> : (
         <div className="stack">
           <div className="stats" style={{ marginBottom: 0 }}>
             <Stat label="O'quvchilar" value={data.students} />
+            <Stat label="O'qiyapti (30 kun)" value={data.studying} />
+            {!isTeacher && <Stat label="Guruhsiz" value={data.withoutGroup} />}
             {!isTeacher && <Stat label="O'qituvchilar" value={data.teachers} />}
             <Stat label="Guruhlar" value={data.groups} />
             <Stat label="Vazifalar" value={data.assignments} />
@@ -33,6 +36,10 @@ export function CenterHome({ isTeacher }: { isTeacher: boolean }) {
               ))}
             </div>
           )}
+          <div className="card table-wrap">
+            <div className="toolbar"><h3>{isTeacher ? 'Guruhlarim' : "Guruhlar bo'yicha"}</h3></div>
+            <GroupTable rows={data.groupRows} link />
+          </div>
           <div className="card table-wrap">
             <div className="toolbar"><h3>E'tibor kerak</h3></div>
             {data.attention.length === 0 ? <Empty title="Hammasi joyida">Orqada qolayotgan o'quvchi yo'q.</Empty> : (

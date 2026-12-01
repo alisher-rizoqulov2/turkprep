@@ -19,6 +19,7 @@ import { InsightsController } from './learning/insights.controller';
 import { InsightsService } from './learning/insights.service';
 import { TeachingService } from './learning/teaching.service';
 import { ResultsService } from './learning/results.service';
+import { OverviewService } from './learning/overview.service';
 import { StudentController } from './learning/student.controller';
 import { AdminTestsController, LibraryController } from './learning/tests.controller';
 import { HealthController } from './health.controller';
@@ -47,6 +48,7 @@ export class AppModule {
         UsersService,
         AssignmentsService,
         ResultsService,
+        OverviewService,
         TeachingService,
         InsightsService,
         { provide: CredentialsVault, useValue: vault },

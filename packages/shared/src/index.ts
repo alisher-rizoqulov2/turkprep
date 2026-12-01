@@ -118,8 +118,73 @@ export interface ResultsDto {
   questions: { prompt: string; correctPercent: number | null }[];
 }
 
+/** Guruh bo'yicha qisqa holat. O'rtacha natija faqat shu guruh vazifalaridan. */
+export interface GroupRowDto {
+  id: string;
+  name: string;
+  teacherName: string | null;
+  students: number;
+  studying: number;
+  assignments: number;
+  averagePercent: number | null;
+}
+
+export interface OverviewStudentDto {
+  id: string;
+  fullName: string;
+  login: string;
+  isActive: boolean;
+  /** Faol akkaunt va oxirgi 30 kunda kamida bitta test topshirgan */
+  isStudying: boolean;
+  groups: string[];
+  submissions: number;
+  averagePercent: number | null;
+  lastActivityAt: string | null;
+}
+
+export interface OverviewTeacherDto {
+  id: string;
+  fullName: string;
+  login: string;
+  isActive: boolean;
+  groups: string[];
+  students: number;
+}
+
+/** Super admin uchun bitta markazning tarkibi (parolsiz, faqat ko'rish) */
+export interface CenterOverviewDto {
+  id: string;
+  name: string;
+  code: string;
+  isOpen: boolean;
+  students: number;
+  studying: number;
+  withoutGroup: number;
+  teachers: number;
+  groups: number;
+  studentRows: OverviewStudentDto[];
+  teacherRows: OverviewTeacherDto[];
+  groupRows: GroupRowDto[];
+}
+
+export interface CenterRowDto {
+  id: string;
+  name: string;
+  code: string;
+  isOpen: boolean;
+  students: number;
+  studying: number;
+  teachers: number;
+  groups: number;
+  submissions: number;
+}
+
 export interface CenterDashboardDto {
   students: number;
+  studying: number;
+  /** O'qituvchi uchun har doim 0: u faqat o'z guruhlarini ko'radi */
+  withoutGroup: number;
+  groupRows: GroupRowDto[];
   teachers: number;
   groups: number;
   assignments: number;
@@ -134,8 +199,11 @@ export interface AdminDashboardDto {
   activeCenters: number;
   students: number;
   teachers: number;
+  studying: number;
   publishedTests: number;
+  /** Vazifa va erkin mashq birga */
   submissions: number;
+  centerRows: CenterRowDto[];
 }
 
 export interface MyAssignmentDto {

@@ -275,3 +275,50 @@ describe('guruh, o\'quvchi va oylik reyting', () => {
     expect(bek.reasons.join()).toContain('bajarmagan');
   });
 });
+
+describe('Dashboard: markaz tarkibi', () => {
+  const centerId = async (code: string): Promise<string> =>
+    (await as(t.root).get('/dashboard/admin').expect(200)).body.centerRows.find((c: { code: string }) => c.code === code).id;
+
+  it('super admin markaz kesimida va jami sonlarni ko\'radi', async () => {
+    const { body } = await as(t.root).get('/dashboard/admin').expect(200);
+    expect(body.centerRows.map((c: { code: string }) => c.code).sort()).toEqual(['alpha', 'beta']);
+    for (const key of ['students', 'studying', 'teachers', 'submissions']) {
+      expect(body[key]).toBe(body.centerRows.reduce((s: number, c: Record<string, number>) => s + c[key], 0));
+    }
+  });
+
+  it('tanlangan markazning faqat o\'z odamlari chiqadi, parolsiz', async () => {
+    const res = await as(t.root).get(`/dashboard/centers/${await centerId('alpha')}`).expect(200);
+    expect(res.body.studentRows.length).toBeGreaterThan(0);
+    for (const row of [...res.body.studentRows, ...res.body.teacherRows]) {
+      expect(row.login.startsWith('alpha.')).toBe(true);
+    }
+    expect(JSON.stringify(res.body)).not.toMatch(/password/i);
+    expect(JSON.stringify(res.body)).not.toContain(PASS);
+    expect(res.body.studying).toBe(res.body.studentRows.filter((s: { isStudying: boolean }) => s.isStudying).length);
+    const beta = await as(t.root).get(`/dashboard/centers/${await centerId('beta')}`).expect(200);
+    expect(beta.body.studentRows.every((s: { login: string }) => s.login.startsWith('beta.'))).toBe(true);
+  });
+
+  it('markaz xodimlari super admin ko\'rinishiga kira olmaydi', async () => {
+    const id_ = await centerId('beta');
+    for (const token of [t.alpha, t.beta, t.t1]) {
+      await as(token).get(`/dashboard/centers/${id_}`).expect(403);
+    }
+    await as(t.root).get('/dashboard/centers/00000000-0000-4000-8000-000000000000').expect(404);
+  });
+
+  it('markaz admini hamma guruhni, o\'qituvchi faqat o\'zinikini ko\'radi', async () => {
+    const admin = (await as(t.alpha).get('/dashboard/center').expect(200)).body;
+    const names = admin.groupRows.map((g: { name: string }) => g.name);
+    expect(names).toEqual(expect.arrayContaining(['G1', 'G2']));
+    const teacher = (await as(t.t1).get('/dashboard/center').expect(200)).body;
+    const own = teacher.groupRows.map((g: { name: string }) => g.name);
+    expect(own).toContain('G1');
+    expect(own).not.toContain('G2');
+    expect(teacher.withoutGroup).toBe(0);
+    expect(teacher.studying).toBeLessThanOrEqual(teacher.students);
+    expect(admin.studying).toBeLessThanOrEqual(admin.students);
+  });
+});

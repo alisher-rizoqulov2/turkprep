@@ -1,0 +1,15 @@
+{
+  "name": "turkprep",
+  "private": true,
+  "workspaces": ["packages/*", "apps/api", "apps/admin"],
+  "scripts": {
+    "db:start": "node scripts/dev-db.mjs start",
+    "db:stop": "node scripts/dev-db.mjs stop",
+    "api:migrate": "npm run migrate -w @turkprep/api",
+    "api:seed": "npm run seed:admin -w @turkprep/api",
+    "build": "npm run build -w @turkprep/api && npm run build -w @turkprep/admin",
+    "api:dev": "npm run dev -w @turkprep/api",
+    "api:test": "npm test -w @turkprep/api",
+    "admin:dev": "npm run dev -w @turkprep/admin"
+  }
+}

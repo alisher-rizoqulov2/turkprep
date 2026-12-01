@@ -1,0 +1,8 @@
+-- PostgreSQL administratori BIR MARTA bajaradi. Mavjud bazalarga tegmaydi.
+-- Parolni o'zingiz qo'ying; to'ldirilgan faylni repoga qo'shmang.
+-- psql da parolni buyruq tarixida qoldirmaslik uchun \password turkprep_app dan ham foydalanish mumkin.
+
+CREATE ROLE turkprep_app LOGIN PASSWORD 'BU_YERGA_YANGI_KUCHLI_PAROL'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE;
+CREATE DATABASE turkprep OWNER turkprep_app ENCODING 'UTF8';
+REVOKE ALL ON DATABASE turkprep FROM PUBLIC;

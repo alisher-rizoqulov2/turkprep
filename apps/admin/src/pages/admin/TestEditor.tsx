@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import type { Passage, Question, TestDto } from '@turkprep/shared';
+import { api } from '../../api';
+import { PageHead } from '../../ui';
+
+/** -1 = to'g'ri javob hali tanlanmagan */
+const newQuestion = (): Question => ({ prompt: '', options: ['', '', ''], answer: -1 });
+const newPassage = (): Passage => ({ title: '', text: '', questions: [newQuestion()] });
+
+function problem(title: string, passages: Passage[]): string {
+  if (!title.trim()) return 'Test nomini yozing';
+  let number = 0;
+  for (const [i, p] of passages.entries()) {
+    if (!p.title.trim() || !p.text.trim()) return `${i + 1}-matnning sarlavhasi yoki matni bo'sh`;
+    for (const q of p.questions) {
+      number++;
+      if (!q.prompt.trim() || q.options.some((o) => !o.trim())) return `${number}-savolda bo'sh maydon bor`;
+      if (q.answer < 0) return `${number}-savolda to'g'ri javobni belgilang`;
+    }
+  }
+  return '';
+}
+
+export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: () => void }) {
+  const [title, setTitle] = useState(test?.title ?? '');
+  const [level, setLevel] = useState(test?.level ?? 'B1');
+  const [duration, setDuration] = useState(test?.durationMin ?? 20);
+  const [passages, setPassages] = useState<Passage[]>(test?.content.passages ?? [newPassage()]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const setPassage = (i: number, patch: Partial<Passage>) =>
+    setPassages((all) => all.map((p, n) => (n === i ? { ...p, ...patch } : p)));
+  const setQuestion = (i: number, j: number, patch: Partial<Question>) =>
+    setPassage(i, { questions: passages[i].questions.map((q, n) => (n === j ? { ...q, ...patch } : q)) });
+
+  async function save() {
+    const invalid = problem(title, passages);
+    if (invalid) return setError(invalid);
+    setBusy(true);
+    setError('');
+    try {
+      const body = { title, level, durationMin: duration, content: { passages } };
+      await api(test ? 'PUT' : 'POST', test ? `/admin/tests/${test.id}` : '/admin/tests', body);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const cancel = () => {
+    if (confirm('Saqlanmagan o\'zgarishlar yo\'qoladi. Chiqilsinmi?')) onClose();
+  };
+
+  return (
+    <>
+      <PageHead title={test ? 'Testni tahrirlash' : "Yangi o'qish testi"} sub="Avval qoralama saqlanadi, tekshirib keyin e'lon qilasiz">
+        <button className="ghost" onClick={cancel}>Orqaga</button>
+        <button onClick={save} disabled={busy}>{busy ? 'Saqlanmoqda…' : 'Saqlash'}</button>
+      </PageHead>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="stack">
+        <div className="card pad fields">
+          <label><span>Test nomi</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} /></label>
+          <div className="two">
+            <label>
+              <span>Daraja</span>
+              <select value={level} onChange={(e) => setLevel(e.target.value)}>
+                {['A1', 'A2', 'B1', 'B2', 'C1'].map((l) => <option key={l}>{l}</option>)}
+              </select>
+            </label>
+            <label><span>Vaqt (daqiqa)</span><input type="number" min={1} max={240} value={duration} onChange={(e) => setDuration(Number(e.target.value))} /></label>
+          </div>
+        </div>
+
+        {passages.map((p, i) => (
+          <div className="card pad fields" key={i}>
+            <div className="row between">
+              <h3>{i + 1}-matn</h3>
+              {passages.length > 1 && (
+                <button className="ghost small" onClick={() => confirm('Matn va savollari o\'chirilsinmi?') && setPassages(passages.filter((_, n) => n !== i))}>
+                  Matnni o'chirish
+                </button>
+              )}
+            </div>
+            <label><span>Sarlavha</span><input value={p.title} onChange={(e) => setPassage(i, { title: e.target.value })} /></label>
+            <label><span>O'qish matni (turkcha)</span><textarea rows={8} lang="tr" value={p.text} onChange={(e) => setPassage(i, { text: e.target.value })} /></label>
+
+            {p.questions.map((q, j) => (
+              <div className="question" key={j}>
+                <div className="row between">
+                  <b>{j + 1}-savol</b>
+                  {p.questions.length > 1 && (
+                    <button className="link" onClick={() => setPassage(i, { questions: p.questions.filter((_, n) => n !== j) })}>O'chirish</button>
+                  )}
+                </div>
+                <input aria-label="Savol matni" placeholder="Savol matni" value={q.prompt} onChange={(e) => setQuestion(i, j, { prompt: e.target.value })} />
+                <small className="muted">To'g'ri javobni doiracha bilan belgilang</small>
+                {q.options.map((o, k) => (
+                  <div className="option" key={k}>
+                    <input type="radio" name={`answer-${i}-${j}`} aria-label={`${k + 1}-variant to'g'ri`} checked={q.answer === k} onChange={() => setQuestion(i, j, { answer: k })} />
+                    <input aria-label={`${k + 1}-variant`} placeholder={`${k + 1}-variant`} value={o} onChange={(e) => setQuestion(i, j, { options: q.options.map((x, n) => (n === k ? e.target.value : x)) })} />
+                    {q.options.length > 2 && (
+                      <button className="link" onClick={() => setQuestion(i, j, {
+                        options: q.options.filter((_, n) => n !== k),
+                        answer: q.answer === k ? -1 : q.answer > k ? q.answer - 1 : q.answer,
+                      })}>×</button>
+                    )}
+                  </div>
+                ))}
+                {q.options.length < 6 && <div><button className="link" onClick={() => setQuestion(i, j, { options: [...q.options, ''] })}>+ Variant</button></div>}
+                <input aria-label="Izoh" placeholder="Izoh (o'quvchi topshirgandan keyin ko'radi, ixtiyoriy)" value={q.explanation ?? ''} onChange={(e) => setQuestion(i, j, { explanation: e.target.value || undefined })} />
+              </div>
+            ))}
+            <div><button className="ghost" onClick={() => setPassage(i, { questions: [...p.questions, newQuestion()] })}>+ Savol qo'shish</button></div>
+          </div>
+        ))}
+        <div className="row between">
+          <button className="ghost" onClick={() => setPassages([...passages, newPassage()])}>+ Yana matn qo'shish</button>
+          <button onClick={save} disabled={busy}>Saqlash</button>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,28 @@
+{
+  "cli": {
+    "appVersionSource": "local"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_ALLOW_HTTP": "1",
+        "EXPO_PUBLIC_API_URL": "http://192.168.0.106:3100",
+        "EXPO_PUBLIC_SERVER_CHOICE": "1"
+      }
+    },
+    "production": {},
+    "release": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://DOMEN/api"
+      }
+    }
+  }
+}

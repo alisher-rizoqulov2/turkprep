@@ -1,0 +1,19 @@
+# /etc/systemd/system/turkprep.service ga nusxalanadi.
+# /opt/turkprep va "turkprep" foydalanuvchisi boshqa bo'lsa, moslang.
+[Unit]
+Description=TurkPrep API
+After=network.target postgresql.service
+
+[Service]
+User=turkprep
+WorkingDirectory=/opt/turkprep/apps/api
+ExecStart=/usr/bin/node dist/main.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

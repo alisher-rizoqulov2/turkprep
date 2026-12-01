@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.expo/
+*.log
+# Sirlar: hech qachon repoga tushmaydi (faqat *.example fayllar tushadi)
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+# Mahalliy baza va zaxiralar
+.devdb/
+.devdb.broken/
+backup/
+*.sql
+*.dump
+*.sql.gz

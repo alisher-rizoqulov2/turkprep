@@ -61,7 +61,7 @@ export class StudentController {
     // Markazning o'z testlari (imtihonlar) erkin mashqqa chiqmaydi
     const test = await this.db.getRepository(Test).findOneBy({ id: testId, isPublished: true, centerId: IsNull() });
     // Yozma ishni o'qituvchi tekshiradi, shuning uchun u faqat vazifa sifatida ishlanadi
-    if (!test || test.content.writing) throw new NotFoundException('Test topilmadi');
+    if (!test || test.content.writing || test.content.speaking) throw new NotFoundException('Test topilmadi');
     if ((await this.lockedTestIds(actor)).has(testId)) {
       throw new ForbiddenException('Bu test sizga vazifa qilib berilgan. Avval vazifani topshiring');
     }
@@ -72,7 +72,7 @@ export class StudentController {
   async practice(@CurrentActor() actor: Actor): Promise<PracticeItemDto[]> {
     const tests = (await this.db.getRepository(Test).find({
       where: { isPublished: true, centerId: IsNull() }, order: { createdAt: 'DESC' },
-    })).filter((t) => !t.content.writing);
+    })).filter((t) => !t.content.writing && !t.content.speaking);
     const locked = await this.lockedTestIds(actor);
     const mine = await this.db.getRepository(PracticeAttempt).findBy({ studentId: actor.user.id });
     return tests.map((t) => {

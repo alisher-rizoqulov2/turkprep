@@ -200,3 +200,38 @@ describe('Baholash', () => {
     expect(JSON.stringify(hidden)).not.toContain('MAXFIY-IZOH');
   });
 });
+
+describe('Konuşma topshirish va baholash', () => {
+  it('faqat biriktirilgan xodim javobni eshitadi va baholaydi', async () => {
+    const prompt = 'Yaşadığınız şehri anlatın.';
+    const testId = await publish(t.teacher, { ...reading, content: { passages: [], speaking: { prompt } } });
+    const assignment = await give(testId);
+    const student = '/my/assignments/' + assignment;
+    const review = '/assignments/' + assignment + '/speaking/' + id.student;
+    const started = (await auth(t.student).post(student + '/start').expect(200)).body;
+    expect(started.speaking).toEqual({ prompt });
+    await auth(t.student).post(student + '/submit', { answers: [] }).expect(400);
+
+    // Synthetic MP4 header used to exercise the upload and access checks.
+    const audio = Buffer.alloc(128);
+    audio.write('ftyp', 4);
+    const send = (bytes: Buffer) => http().post(student + '/speaking')
+      .auth(t.student, { type: 'bearer' })
+      .attach('audio', bytes, { filename: 'sample.m4a', contentType: 'audio/mp4' });
+    await send(Buffer.alloc(128)).expect(400);
+    const submitted = (await send(audio).expect(200)).body;
+    expect(submitted.speaking).toEqual({ graded: false, feedback: null });
+    await send(audio).expect(200);
+    await auth(t.student).get(review).expect(403);
+    for (const token of [t.other, t.beta]) {
+      await auth(token).get(review).expect(404);
+      await auth(token).put(review, { grade: 100, feedback: '' }).expect(404);
+    }
+
+    const response = (await auth(t.teacher).get(review).expect(200)).body;
+    expect(response).toMatchObject({ prompt, audio: audio.toString('base64'), grade: null });
+    await auth(t.teacher).put(review, { grade: 84, feedback: 'Fikr aniq.' }).expect(204);
+    const result = (await auth(t.student).get(student + '/result').expect(200)).body;
+    expect(result).toMatchObject({ score: 84, total: 100, speaking: { graded: true, feedback: 'Fikr aniq.' } });
+  });
+});

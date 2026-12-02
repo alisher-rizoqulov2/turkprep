@@ -1,7 +1,9 @@
 import {
   BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, NotFoundException,
-  Param, ParseUUIDPipe, Post, Put,
+  Param, ParseUUIDPipe, Post, Put, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { audioMime, MAX_AUDIO_BYTES } from './media.controller';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { IsString, MaxLength } from 'class-validator';
 import { DataSource, In, IsNull } from 'typeorm';
@@ -49,6 +51,19 @@ function essayReview(item: Assignment, test: Test, attempt: Attempt): ReviewDto 
       graded,
       feedback: graded ? attempt.feedback : null,
     },
+  };
+}
+
+function speakingReview(item: Assignment, attempt: Attempt): ReviewDto {
+  const hidden = answersHidden(item);
+  const graded = !hidden && attempt.score !== null;
+  return {
+    ...(hidden ? { hiddenUntil: item.dueAt!.toISOString() } : {}),
+    score: graded ? attempt.score! : 0,
+    total: 100,
+    isLate: attempt.isLate,
+    questions: [],
+    speaking: { graded, feedback: graded ? attempt.feedback : null },
   };
 }
 
@@ -126,7 +141,8 @@ export class MyController {
     const secondsLeft = Math.max(0, Math.floor((endsAt(attempt, test) - Date.now()) / 1000));
     // Imtihonda audio ikki marta eshitiladi, uy vazifasida cheklovsiz
     const exam = toExam(test.title, secondsLeft, test.content, this.signer.url, item.kind === 'exam' ? 2 : null);
-    const { writing } = test.content;
+    const { writing, speaking } = test.content;
+    if (speaking) return { ...exam, speaking };
     return writing ? { ...exam, writing: { ...writing, draft: attempt.essay ?? '' } } : exam;
   }
 
@@ -167,6 +183,29 @@ export class MyController {
     });
   }
 
+  @Post(':id/speaking') @HttpCode(200)
+  @UseInterceptors(FileInterceptor('audio', { limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 0 } }))
+  async submitSpeaking(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file?: { buffer: Buffer },
+  ): Promise<ReviewDto> {
+    const { item, test } = await this.find(actor, id);
+    if (!test.content.speaking) throw new BadRequestException('Bu Konuşma topshirig‘i emas');
+    if (!file || audioMime(file.buffer) !== 'audio/mp4') throw new BadRequestException('M4A ovoz yozuvini yuboring');
+    return this.db.transaction(async (em) => {
+      const attempt = await em.findOne(Attempt, {
+        where: { assignmentId: id, studentId: actor.user.id }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!attempt) throw new ConflictException('Test hali boshlanmagan');
+      if (attempt.submittedAt) return speakingReview(item, attempt);
+      const now = new Date();
+      const isLate = now.getTime() > endsAt(attempt, test) + GRACE_MS || (!!item.dueAt && now > item.dueAt);
+      await em.update(Attempt, attempt.id, { spokenAudio: file.buffer, submittedAt: now, isLate });
+      return speakingReview(item, { ...attempt, isLate });
+    });
+  }
+
   @Post(':id/submit') @HttpCode(200)
   async submit(
     @CurrentActor() actor: Actor,
@@ -175,6 +214,7 @@ export class MyController {
   ): Promise<ReviewDto> {
     const { item, test } = await this.find(actor, id);
     if (test.content.writing) throw new BadRequestException('Bu yozma topshiriq: matn yuboring');
+    if (test.content.speaking) throw new BadRequestException('Ovozli javob yuboring');
     const total = questionsOf(test.content).length;
     const answers = parseAnswers(body.answers, total);
     return this.db.transaction(async (em) => {
@@ -196,6 +236,7 @@ export class MyController {
     const { item, test } = await this.find(actor, id);
     const attempt = await this.db.getRepository(Attempt).findOneBy({ assignmentId: id, studentId: actor.user.id });
     if (!attempt?.submittedAt) throw new NotFoundException('Natija hali yo\'q');
+    if (test.content.speaking) return speakingReview(item, attempt);
     if (test.content.writing) return essayReview(item, test, attempt);
     return reviewFor(item, test, attempt.answers!, attempt.score!, attempt.isLate, this.signer);
   }

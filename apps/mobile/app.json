@@ -2,7 +2,7 @@
   "expo": {
     "name": "TurkPrep",
     "slug": "turkprep",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -19,7 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "uz.turkprep.student",
-      "versionCode": 6
+      "versionCode": 7
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,8 +29,8 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false,
-          "recordAudioAndroid": false,
+          "microphonePermission": "TurkPrep Konuşma topshirig‘iga ovozli javob yozish uchun mikrofondan foydalanadi.",
+          "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }
       ]

@@ -37,10 +37,14 @@ class WritingBody {
   @IsString() @Matches(NOT_BLANK, { message: "Yozma topshiriq matni bo'sh" }) @MaxLength(3000) prompt: string;
   @IsInt() @Min(1) @Max(1000) minWords: number;
 }
+class SpeakingBody {
+  @IsString() @Matches(NOT_BLANK) @MaxLength(3000) prompt: string;
+}
 class ContentBody {
   /** Yozma topshiriqda bo'sh (checkShape tekshiradi) */
   @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => PassageBody)
   passages: PassageBody[];
+  @IsOptional() @ValidateNested() @Type(() => SpeakingBody) speaking?: SpeakingBody;
   @IsOptional() @ValidateNested() @Type(() => WritingBody) writing?: WritingBody;
 }
 export class TestBody {
@@ -75,7 +79,9 @@ const summary = (t: Test, assignmentCount: number, editable = false): TestSummar
 });
 
 function checkAnswers(body: TestBody): void {
-  const { passages, writing } = body.content;
+  const { passages, writing, speaking } = body.content;
+  if (speaking && (writing || passages.length)) throw new BadRequestException('Konuşma alohida topshiriq bo‘lishi kerak');
+  if (speaking) return;
   if (writing && passages.length) throw new BadRequestException("Yozma topshiriqda o'qish qismi bo'lmaydi");
   if (!writing && !passages.length) throw new BadRequestException('Testda kamida bitta qism bo\'lsin');
   questionsOf(body.content).forEach((q, i) => {

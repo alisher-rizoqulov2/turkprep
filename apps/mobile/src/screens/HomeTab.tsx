@@ -11,7 +11,7 @@ export function HomeTab(props: { me: MeDto; open: Open; goTab: (tab: TabId) => v
   const data = overview.data;
   const pending = assignments.data?.filter((a) => a.status !== 'done' && !a.isOverdue) ?? [];
   // Topshirilgan, lekin o'qituvchi hali baholamagan yozma ishlar tarixda ko'rinmaydi
-  const waiting = assignments.data?.filter((a) => a.skill === 'yazma' && a.status === 'done' && a.score === null) ?? [];
+  const waiting = assignments.data?.filter((a) => (a.skill === 'yazma' || a.skill === 'konusma') && a.status === 'done' && a.score === null) ?? [];
   const firstName = props.me.fullName.split(' ')[0];
 
   return (
@@ -69,7 +69,7 @@ export function HomeTab(props: { me: MeDto; open: Open; goTab: (tab: TabId) => v
           <View style={[ui.flex, { gap: 3 }]}>
             <Text style={ui.cardTitle}>{a.title}</Text>
             {a.kind === 'exam' ? <Badge label="IMTIHON" tone="red" /> : null}
-            <Text style={ui.muted}>{a.skill === 'yazma' ? 'Yozma ish' : `${a.skill === 'dinleme' ? 'Tinglash · ' : ''}${a.questionCount} savol`} · {a.durationMin} daqiqa{a.dueAt ? ` · ${formatDate(a.dueAt)} gacha` : ''}</Text>
+            <Text style={ui.muted}>{a.skill === 'konusma' ? 'Konuşma' : a.skill === 'yazma' ? 'Yozma ish' : `${a.skill === 'dinleme' ? 'Tinglash · ' : ''}${a.questionCount} savol`} · {a.durationMin} daqiqa{a.dueAt ? ` · ${formatDate(a.dueAt)} gacha` : ''}</Text>
             {a.isUpcoming && a.opensAt ? <Badge label={`${formatDate(a.opensAt)} da ochiladi`} tone="amber" /> : null}
             {a.status === 'started' ? <Badge label="Davom ettiring" tone="amber" /> : null}
           </View>

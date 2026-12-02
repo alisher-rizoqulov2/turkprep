@@ -145,6 +145,9 @@ export class Attempt {
   @Column({ type: 'text', nullable: true })
   essay: string | null;
 
+  @Column({ name: 'spoken_audio', type: 'bytea', nullable: true, select: false })
+  spokenAudio: Buffer | null;
+
   /** O'qituvchi izohi. Yozma ishda ball score ga (0-100) yoziladi, baholanguncha null. */
   @Column({ type: 'text', nullable: true })
   feedback: string | null;

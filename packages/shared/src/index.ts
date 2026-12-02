@@ -45,7 +45,7 @@ export interface Question {
   explanation?: string;
 }
 
-export type TestSkill = 'okuma' | 'dinleme' | 'yazma';
+export type TestSkill = 'okuma' | 'dinleme' | 'yazma' | 'konusma';
 
 /** Yozma topshiriq: o'quvchi matn yozadi, o'qituvchi 0-100 ball qo'yadi */
 export interface WritingTask {
@@ -77,6 +77,7 @@ export interface Passage {
 export interface TestContent {
   /** Yozma topshiriqda bo\'sh */
   passages: Passage[];
+  speaking?: { prompt: string };
   writing?: WritingTask;
 }
 
@@ -262,6 +263,7 @@ export interface ExamDto {
   secondsLeft: number;
   /** audioUrl: server manziliga qo'shiladigan imzolangan yo'l */
   passages: { title: string; text: string; audioUrl?: string; questions: { prompt: string; options: string[] }[] }[];
+  speaking?: { prompt: string };
   writing?: WritingTask & { draft: string };
   /** Audioni necha marta eshitish mumkin; null = cheklovsiz */
   maxPlays: number | null;
@@ -271,6 +273,7 @@ export interface ReviewDto {
   /** Imtihon yopilmagan: javoblar shu vaqtda ochiladi, questions bo'sh */
   hiddenUntil?: string | null;
   /** Yozma ish: graded false bo'lsa score/total ma'nosiz. Imtihon ochiq turganda baho ko'rsatilmaydi. */
+  speaking?: { graded: boolean; feedback: string | null };
   writing?: { prompt: string; text: string; graded: boolean; feedback: string | null };
   /** Dinleme tahlili: audio va uning matni. Javoblar yopiq turganda bo'lmaydi. */
   listening?: { title: string; audioUrl: string; transcript: string }[];

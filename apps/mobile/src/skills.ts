@@ -4,7 +4,7 @@ import { colors } from './theme';
 export type Skill = 'konusma' | 'dinleme' | 'okuma' | 'yazma' | 'sinov';
 
 export const SKILLS: { id: Skill; label: string; hint: string; icon: IconName; tint: string; soft: string; ready: boolean }[] = [
-  { id: 'konusma', label: 'Konuşma', hint: 'Gapirish', icon: 'mic-outline', tint: colors.accent, soft: colors.accentSoft, ready: false },
+  { id: 'konusma', label: 'Konuşma', hint: 'Gapirish', icon: 'mic-outline', tint: colors.accent, soft: colors.accentSoft, ready: true },
   { id: 'dinleme', label: 'Dinleme', hint: 'Tinglash', icon: 'headset-outline', tint: colors.violet, soft: colors.violetSoft, ready: true },
   { id: 'okuma', label: 'Okuma', hint: "O'qish", icon: 'book-outline', tint: colors.blue, soft: colors.blueSoft, ready: true },
   { id: 'yazma', label: 'Yazma', hint: 'Yozish', icon: 'create-outline', tint: colors.amber, soft: colors.amberSoft, ready: true },

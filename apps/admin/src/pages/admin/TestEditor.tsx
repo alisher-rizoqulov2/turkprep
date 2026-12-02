@@ -30,7 +30,7 @@ function problem(title: string, skill: TestSkill, passages: Passage[], task: Wri
   return '';
 }
 
-export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: () => void }) {
+export function TestEditor({ test, initialSkill = 'okuma', onClose }: { test: TestDto | null; initialSkill?: TestSkill; onClose: () => void }) {
   const [title, setTitle] = useState(test?.title ?? '');
   const [level, setLevel] = useState(test?.level ?? 'B1');
   const [duration, setDuration] = useState(test?.durationMin ?? 20);
@@ -38,10 +38,12 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
   const [task, setTask] = useState<WritingTask>(test?.content.writing ?? { prompt: '', minWords: 50 });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [skill, setSkill] = useState<TestSkill>(test?.skill ?? 'okuma');
+  const [skill, setSkill] = useState<TestSkill>(test?.skill ?? initialSkill);
   const listening = skill === 'dinleme';
   const writing = skill === 'yazma';
-  const snapshot = JSON.stringify([skill, title, level, duration, passages, task]);
+  const speaking = skill === 'konusma';
+  const [prompt, setPrompt] = useState(test?.content.speaking?.prompt ?? '');
+  const snapshot = JSON.stringify([skill, title, level, duration, passages, task, prompt]);
   const [initial] = useState(snapshot);
 
   const setPassage = (i: number, patch: Partial<Passage>) =>
@@ -50,14 +52,14 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
     setPassage(i, { questions: passages[i].questions.map((q, n) => (n === j ? { ...q, ...patch } : q)) });
 
   async function save() {
-    const invalid = problem(title, skill, passages, task);
+    const invalid = speaking ? (!title.trim() || !prompt.trim() ? 'Test nomi va gapirish mavzusini yozing' : '') : problem(title, skill, passages, task);
     if (invalid) return setError(invalid);
     setBusy(true);
     setError('');
     try {
       // Okuma'ga qaytarilgan bo'lsa, oldin yuklangan audio testga ulanib qolmasin
       const clean = listening ? passages : passages.map(({ audioId: _, ...p }) => p);
-      const content = writing ? { passages: [], writing: task } : { passages: clean };
+      const content = speaking ? { passages: [], speaking: { prompt: prompt.trim() } } : writing ? { passages: [], writing: task } : { passages: clean };
       const body = { title, level, durationMin: duration, content };
       await api(test ? 'PUT' : 'POST', test ? `/admin/tests/${test.id}` : '/admin/tests', body);
       onClose();
@@ -86,6 +88,7 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
             <select value={skill} onChange={(e) => setSkill(e.target.value as TestSkill)}>
               <option value="okuma">O'qish (Okuma)</option>
               <option value="dinleme">Tinglash (Dinleme)</option>
+              <option value="konusma">Gapirish (Konuşma)</option>
               <option value="yazma">Yozish (Yazma)</option>
             </select>
           </label>
@@ -115,7 +118,8 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
           </div>
         )}
 
-        {!writing && passages.map((p, i) => (
+        {speaking && <label className="card pad"><span>Gapirish mavzusi va savollar</span><textarea rows={6} maxLength={3000} value={prompt} onChange={(e) => setPrompt(e.target.value)} /></label>}
+        {!speaking && !writing && passages.map((p, i) => (
           <div className="card pad fields" key={i}>
             <div className="row between">
               <h3>{i + 1}-{listening ? 'audio' : 'matn'}</h3>
@@ -164,7 +168,7 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
           </div>
         ))}
         <div className="row between">
-          {writing ? <span /> : <button className="ghost" onClick={() => setPassages([...passages, newPassage()])}>+ Yana {listening ? 'audio' : 'matn'} qo'shish</button>}
+          {writing || speaking ? <span /> : <button className="ghost" onClick={() => setPassages([...passages, newPassage()])}>+ Yana {listening ? 'audio' : 'matn'} qo'shish</button>}
           <button onClick={save} disabled={busy}>Saqlash</button>
         </div>
       </div>

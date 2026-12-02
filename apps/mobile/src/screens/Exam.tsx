@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ExamDto, ReviewDto } from '../../../../packages/shared/src';
 import { api } from '../api';
+import { SpeakingAnswer } from './SpeakingAnswer';
 import { AudioPlayer } from '../AudioPlayer';
 import * as storage from '../storage';
 import { ActionButton, styles } from '../ui';
@@ -88,7 +89,7 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
   }, [exam, saveDraft]);
 
   useEffect(() => {
-    if (!exam) return;
+    if (!exam || exam.speaking) return;
     const timer = setInterval(() => {
       const seconds = Math.max(0, Math.round((deadline.current - Date.now()) / 1000));
       setLeft(seconds);
@@ -144,6 +145,10 @@ export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) =>
         ) : <ActivityIndicator size="large" />}
       </View>
     );
+  }
+
+  if (exam.speaking) {
+    return <SpeakingAnswer path={path} title={exam.title} prompt={exam.speaking.prompt} deadline={deadline.current} onDone={onDone} onLeave={leave} />;
   }
 
   const answered = answers.filter((a) => a !== null).length;

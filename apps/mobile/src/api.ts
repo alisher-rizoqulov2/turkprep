@@ -82,15 +82,16 @@ export async function saveTokens(next: TokensDto | null): Promise<void> {
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15_000);
+  const upload = body instanceof FormData;
+  const timer = setTimeout(() => controller.abort(), upload ? 60_000 : 15_000);
   try {
     return await fetch(base + path, {
       method,
       headers: {
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body && !upload ? { 'Content-Type': 'application/json' } : {}),
         ...(tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: upload ? body : body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
   } finally {

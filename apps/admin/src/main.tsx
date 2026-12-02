@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { MeDto, TokensDto } from '@turkprep/shared';
 import { api, hasTokens, saveTokens, setSignedOutHandler } from './api';
 import { Icon, IconName } from './icons';
+import { Profile } from './Profile';
 import { DialogHost } from './dialogs';
 import { AdminHome } from './pages/admin/Home';
 import { Centers } from './pages/admin/Centers';
@@ -99,7 +100,7 @@ function Shell({ me, onLogout }: { me: MeDto; onLogout: () => void }) {
   const path = useHashPath();
   const [menuOpen, setMenuOpen] = useState(() => !window.matchMedia('(max-width: 500px)').matches);
   const menuLabel = menuOpen ? 'Menyuni yopish' : 'Menyuni ochish';
-  const pages = pagesFor(me);
+  const pages: Page[] = [...pagesFor(me), { path: 'profile', label: 'Profilim', icon: 'teacher' as const, render: () => <Profile me={me} /> }];
   // "group/<id>" va "student/<id>" menyuda yo'q ichki sahifalar
   const [section, param] = path.split('/');
   const isStaff = me.role !== 'super_admin';

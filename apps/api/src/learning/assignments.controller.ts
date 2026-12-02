@@ -139,6 +139,43 @@ export class AssignmentsController {
     });
   }
 
+  @Get(':id/speaking/:studentId')
+  async speaking(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ) {
+    const item = await this.find(actor, id);
+    const test = await this.db.getRepository(Test).findOneByOrFail({ id: item.testId });
+    if (!test.content.speaking) throw new NotFoundException('Konuşma topshirig‘i topilmadi');
+    const attempt = await this.db.getRepository(Attempt).createQueryBuilder('a')
+      .addSelect('a.spokenAudio').where({ assignmentId: id, studentId }).getOne();
+    if (!attempt?.submittedAt || !attempt.spokenAudio) throw new NotFoundException('Ovozli javob topilmadi');
+    return {
+      prompt: test.content.speaking.prompt,
+      audio: attempt.spokenAudio.toString('base64'),
+      grade: attempt.score,
+      feedback: attempt.feedback,
+    };
+  }
+
+  @Put(':id/speaking/:studentId') @HttpCode(204)
+  async gradeSpeaking(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body() body: GradeBody,
+  ): Promise<void> {
+    const item = await this.find(actor, id);
+    const test = await this.db.getRepository(Test).findOneByOrFail({ id: item.testId });
+    const attempt = await this.db.getRepository(Attempt).findOneBy({ assignmentId: id, studentId });
+    if (!test.content.speaking || !attempt?.submittedAt) throw new NotFoundException('Ovozli javob topilmadi');
+    await this.db.getRepository(Attempt).update(attempt.id, {
+      score: body.grade, total: 100, feedback: body.feedback.trim() || null,
+      gradedAt: new Date(), gradedBy: actor.user.id,
+    });
+  }
+
   @Get(':id/results')
   async results(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string): Promise<ResultsDto> {
     const item = await this.find(actor, id);

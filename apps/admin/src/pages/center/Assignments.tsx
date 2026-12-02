@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { AssignmentDto, GroupDto, ResultRowDto, ResultsDto, TestSummaryDto } from '@turkprep/shared';
 import { ask } from '../../dialogs';
 import { api } from '../../api';
+import { SpeakingReview } from './SpeakingReview';
 import { EssayReview } from './EssayReview';
 import { Icon } from '../../icons';
 import { KindBadge, StateBadge } from './labels';
@@ -18,7 +19,8 @@ function Results({ id, onBack }: { id: string; onBack: () => void }) {
   const [checking, setChecking] = useState<ResultRowDto | null>(null);
   if (!data) return <Loading error={error} />;
   const { assignment, rows, questions } = data;
-  const written = assignment.skill === 'yazma';
+  const spoken = assignment.skill === 'konusma';
+  const written = assignment.skill === 'yazma' || spoken;
   return (
     <>
       <PageHead title={assignment.testTitle} sub={`${assignment.groupName} · muddat: ${formatDate(assignment.dueAt)}`}>
@@ -74,7 +76,9 @@ function Results({ id, onBack }: { id: string; onBack: () => void }) {
       </div>
       {checking && (
         <Modal title={checking.fullName} wide onClose={() => setChecking(null)}>
-          <EssayReview assignmentId={id} studentId={checking.studentId} onSaved={() => { setChecking(null); void reload(); }} />
+          {spoken
+            ? <SpeakingReview assignmentId={id} studentId={checking.studentId} onSaved={() => { setChecking(null); void reload(); }} />
+            : <EssayReview assignmentId={id} studentId={checking.studentId} onSaved={() => { setChecking(null); void reload(); }} />}
         </Modal>
       )}
     </>
@@ -92,7 +96,7 @@ function NewAssignment({ onDone }: { onDone: () => void }) {
   const own = tests.data.filter((t) => t.scope === 'center');
   const global = tests.data.filter((t) => t.scope === 'global').sort((x, y) => x.level.localeCompare(y.level) || x.title.localeCompare(y.title));
   const selected = tests.data.find((t) => t.id === (testId || (own[0] ?? global[0]).id))!;
-  const option = (t: TestSummaryDto) => <option key={t.id} value={t.id}>{t.title.startsWith(`${t.level} `) ? t.title : `${t.level} · ${t.title}`} ({t.skill === 'yazma' ? 'yozma' : `${t.questionCount} savol`}, {t.durationMin} daq)</option>;
+  const option = (t: TestSummaryDto) => <option key={t.id} value={t.id}>{t.title.startsWith(`${t.level} `) ? t.title : `${t.level} · ${t.title}`} ({t.skill === 'konusma' ? 'Konuşma' : t.skill === 'yazma' ? 'yozma' : `${t.questionCount} savol`}, {t.durationMin} daq)</option>;
   const iso = (value: string) => (value ? new Date(value).toISOString() : null);
   return (
     <Form submit={kind === 'exam' ? 'Imtihonni belgilash' : 'Vazifa berish'} onSubmit={async (v) => {

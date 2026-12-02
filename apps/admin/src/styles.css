@@ -301,3 +301,15 @@ dialog { background: var(--card); }
 
   [data-theme="dark"] .notice { border-color: currentColor; }
 }
+.test-sections button {
+  min-height: 36px;
+}
+
+.profile-groups {
+  margin-top: 16px;
+}
+
+.profile-groups ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}

@@ -2,7 +2,7 @@ import { ChangeEvent, useState } from 'react';
 import { API_BASE, api } from './api';
 import { Loading, useLoad } from './ui';
 
-export const SKILL_LABEL = { okuma: "O'qish", dinleme: 'Tinglash', yazma: 'Yozish' } as const;
+export const SKILL_LABEL = { okuma: "O'qish", dinleme: 'Tinglash', yazma: 'Yozish', konusma: 'Konuşma' } as const;
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_CHARS = 3000;

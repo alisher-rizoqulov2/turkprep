@@ -40,17 +40,19 @@ export function ReviewScreen(props: { path: string; initial: ReviewDto | null; o
     );
   }
 
+  const manual = review.writing ?? review.speaking;
   return (
     <ScrollView contentContainerStyle={styles.list}>
       <View style={styles.scoreBox}>
-        <Text style={styles.score}>{review.writing && !review.writing.graded ? '✓' : `${review.score}/${review.total}`}</Text>
+        <Text style={styles.score}>{manual && !manual.graded ? '✓' : `${review.score}/${review.total}`}</Text>
         <Text style={styles.scoreSub}>
-          {review.writing
-            ? review.writing.graded ? "O'qituvchi bahosi" : 'Topshirildi. Baho hali yo\'q'
+          {manual
+            ? manual.graded ? "O'qituvchi bahosi" : 'Topshirildi. Baho hali yo\'q'
             : `${Math.round((review.score / review.total) * 100)}% to'g'ri`}
           {review.isLate ? ' · kech topshirildi' : ''}
         </Text>
       </View>
+      {review.speaking?.feedback && <View style={styles.card}><Text style={styles.cardTitle}>O'qituvchi izohi</Text><Text style={styles.passage}>{review.speaking.feedback}</Text></View>}
       {review.writing ? (
         <>
           {review.writing.feedback ? (

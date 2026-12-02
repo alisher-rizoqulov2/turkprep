@@ -3,17 +3,19 @@ import type { TestDto, TestSummaryDto } from '@turkprep/shared';
 import { ask } from '../../dialogs';
 import { api } from '../../api';
 import { Badge, Empty, Loading, matches, PageHead, run, Search, Select, useLoad } from '../../ui';
+import { TestSections, type TestSection } from '../../TestSections';
 import { TestEditor } from './TestEditor';
 import { SKILL_LABEL } from '../../audio';
 
 export function Tests({ center = false }: { center?: boolean }) {
   const { data, error, reload } = useLoad<TestSummaryDto[]>('/admin/tests');
   const [editing, setEditing] = useState<{ test: TestDto | null } | null>(null);
+  const [section, setSection] = useState<TestSection>('');
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState('');
   const [status, setStatus] = useState('');
 
-  if (editing) return <TestEditor test={editing.test} onClose={() => { setEditing(null); void reload(); }} />;
+  if (editing) return <TestEditor test={editing.test} initialSkill={section || undefined} onClose={() => { setEditing(null); void reload(); }} />;
 
   const act = (method: string, path: string, question?: { title: string; text?: string; ok: string }) => run(async () => {
     if (question && !(await ask(question.title, question.text, question.ok))) return;
@@ -23,7 +25,7 @@ export function Tests({ center = false }: { center?: boolean }) {
 
   const levels = [...new Set((data ?? []).map((t) => t.level))].sort();
   const shown = (data ?? [])
-    .filter((t) => (!level || t.level === level) && (!status || (status === 'published') === t.isPublished) && matches(query, t.title))
+    .filter((t) => (!section || t.skill === section) && (!level || t.level === level) && (!status || (status === 'published') === t.isPublished) && matches(query, t.title))
     .sort((a, b) => Number(a.isPublished) - Number(b.isPublished) || a.level.localeCompare(b.level) || a.title.localeCompare(b.title));
 
   return (
@@ -34,6 +36,7 @@ export function Tests({ center = false }: { center?: boolean }) {
       >
         <button onClick={() => setEditing({ test: null })}>+ Yangi test</button>
       </PageHead>
+      {data && <TestSections tests={data} section={section} onChange={setSection} />}
       {!data ? <Loading error={error} /> : (
         <div className="card table-wrap">
           {data.length > 0 && (
@@ -53,7 +56,7 @@ export function Tests({ center = false }: { center?: boolean }) {
                     <td style={{ minWidth: 220 }}>
                       <b>{t.title}</b>
                       <div className="muted">
-                        {SKILL_LABEL[t.skill]}{t.skill !== 'yazma' && ` · ${t.questionCount} savol`} · {t.durationMin}&nbsp;daq
+                        {SKILL_LABEL[t.skill]}{t.skill !== 'yazma' && t.skill !== 'konusma' && ` · ${t.questionCount} savol`} · {t.durationMin}&nbsp;daq
                         {t.assignmentCount > 0 && ` · ${t.assignmentCount} ta vazifada`}
                       </div>
                     </td>

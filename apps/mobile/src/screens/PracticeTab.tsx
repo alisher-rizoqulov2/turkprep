@@ -4,6 +4,7 @@ import type { PracticeItemDto, PracticeStatus } from '../../../../packages/share
 import { Badge, Chips, Empty, Icon, IconBubble, Loading, Page, Title, ui, useLoad } from '../components';
 import type { Open } from '../navigation';
 import { Skill, SKILLS } from '../skills';
+import { SpeakingPractice } from './SpeakingPractice';
 import { colors } from '../theme';
 
 type Filter = 'all' | 'new' | 'started' | 'done';
@@ -76,9 +77,11 @@ export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => vo
       <Chips
         value={props.skill}
         onChange={(next) => { setLevel('all'); props.onSkill(next); }}
-        options={SKILLS.map((s) => ({ value: s.id, label: s.label, icon: s.icon, count: s.ready && s.id !== 'yazma' ? data?.filter((t) => t.skill === s.id).length : undefined }))}
+        options={SKILLS.map((s) => ({ value: s.id, label: s.label, icon: s.icon, count: s.id === 'okuma' || s.id === 'dinleme' ? data?.filter((t) => t.skill === s.id).length : undefined }))}
       />
-      {skill.id === 'yazma' ? (
+      {skill.id === 'konusma' ? (
+        <SpeakingPractice />
+      ) : skill.id === 'yazma' ? (
         <Empty icon={skill.icon} title="Yozma ishlar vazifada" text={"Yozma ishni o'qituvchi tekshiradi. U sizga berilganda Bosh sahifadagi \"Vazifalarim\"da chiqadi."} />
       ) : !skill.ready ? (
         <Empty icon={skill.icon} title={`${skill.label}: tez kunda`} text={`${skill.hint} bo'limi ustida ishlayapmiz. Hozircha Okuma, Dinleme va Yazma tayyor.`} />

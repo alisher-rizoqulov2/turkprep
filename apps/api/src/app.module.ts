@@ -25,6 +25,8 @@ import { MediaSigner } from './learning/media-signer';
 import { SpeechService } from './learning/speech.service';
 import { StudentController } from './learning/student.controller';
 import { AdminTestsController, LibraryController } from './learning/tests.controller';
+import { NoticesController } from './notices.controller';
+import { SupportController } from './support.controller';
 import { HealthController } from './health.controller';
 import { typeormOptions } from './typeorm.options';
 import { UsersController } from './users/users.controller';
@@ -44,7 +46,7 @@ export class AppModule {
       controllers: [
         AuthController, CentersController, UsersController, GroupsController, AdminTestsController,
         LibraryController, AssignmentsController, MyController, DashboardController,
-        StudentController, InsightsController, HealthController, MediaController,
+        StudentController, InsightsController, HealthController, MediaController, SupportController, NoticesController,
       ],
       providers: [
         AuthService,

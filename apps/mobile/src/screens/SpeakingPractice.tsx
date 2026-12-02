@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { ui } from '../components';
-import { ActionButton, styles } from '../ui';
+import { useComponentStyles } from '../components';
+import { ActionButton, useUiStyles } from '../ui';
 
 const conversation = [
   'Yaşadığınız yerde işe veya okula giderken hangi ulaşım araçlarını tercih ediyorsunuz?',
@@ -20,6 +20,8 @@ const stages = [
 ];
 
 export function SpeakingPractice() {
+  const styles = useUiStyles();
+  const ui = useComponentStyles();
   const [step, setStep] = useState<number | null>(null);
   const [question, setQuestion] = useState(0);
   const [deadline, setDeadline] = useState(0);

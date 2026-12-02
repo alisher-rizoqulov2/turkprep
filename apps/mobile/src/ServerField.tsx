@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { checkServer, serverAddress, setServer } from './api';
-import { ActionButton, Field, styles } from './ui';
+import { ActionButton, Field, useUiStyles } from './ui';
 
 /** Sinov yig'ilmasi uchun: kompyuter IP manzili o'zgarsa, APK'ni qayta yig'ish shart emas */
 export function useServerField() {
+  const styles = useUiStyles();
   const [address, setAddress] = useState(serverAddress);
   const [found, setFound] = useState('');
 

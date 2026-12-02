@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { api } from '../api';
-import { ActionButton, Field, styles } from '../ui';
+import { ActionButton, Field, useUiStyles } from '../ui';
 
 export function PasswordForm({ onDone }: { onDone: () => Promise<void> }) {
+  const styles = useUiStyles();
   const [currentPassword, setCurrent] = useState('');
   const [newPassword, setNext] = useState('');
   return (

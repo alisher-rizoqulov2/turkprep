@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useColors } from '../theme';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { OverviewDto } from '../../../../packages/shared/src';
-import { Badge, Bar, Chips, Empty, formatDate, IconBubble, Loading, Page, Title, ui, useLoad } from '../components';
+import { Badge, Bar, Chips, Empty, formatDate, IconBubble, Loading, Page, Title, useComponentStyles, useLoad } from '../components';
 import type { Open } from '../navigation';
 import { SKILLS } from '../skills';
-import { colors } from '../theme';
 
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
@@ -21,6 +21,8 @@ function calendar(today: string): (string | null)[][] {
 }
 
 function Analytics({ data }: { data: OverviewDto }) {
+  const styles = useScreenStyles();
+  const ui = useComponentStyles();
   const active = new Set(data.activeDays);
   const recent = data.history.slice(0, 10).reverse();
   const average = data.averagePercent;
@@ -104,6 +106,8 @@ function Analytics({ data }: { data: OverviewDto }) {
 }
 
 export function ResultsTab({ open }: { open: Open }) {
+  const colors = useColors();
+  const ui = useComponentStyles();
   const { data, error, reload } = useLoad<OverviewDto>('/my/overview');
   const [view, setView] = useState<'history' | 'analytics'>('history');
   return (
@@ -134,23 +138,26 @@ export function ResultsTab({ open }: { open: Open }) {
   );
 }
 
-const styles = StyleSheet.create({
-  circle: { width: 92, height: 92, borderRadius: 46, borderWidth: 8, borderColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
-  circleValue: { fontSize: 20, fontWeight: '900', color: colors.green },
-  mini: { alignItems: 'center', paddingHorizontal: 6, gap: 2 },
-  miniValue: { fontSize: 22, fontWeight: '900', color: colors.text },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  skill: { fontWeight: '700', color: colors.text },
-  chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 130, marginTop: 4 },
-  column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, maxWidth: 40 },
-  columnBar: { alignSelf: 'stretch', backgroundColor: colors.accent, borderRadius: 6 },
-  columnValue: { fontSize: 10, color: colors.muted },
-  week: { flexDirection: 'row', gap: 6 },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 11, color: colors.faint },
-  day: { flex: 1, aspectRatio: 1, borderRadius: 9, backgroundColor: '#eef0f6', alignItems: 'center', justifyContent: 'center' },
-  dayFuture: { backgroundColor: 'transparent' },
-  dayActive: { backgroundColor: colors.green },
-  dayToday: { borderWidth: 2, borderColor: colors.accent },
-  dayText: { fontSize: 11, color: colors.muted },
-  dayTextActive: { color: '#fff', fontWeight: '800' },
-});
+function useScreenStyles() {
+  const colors = useColors();
+  return useMemo(() => StyleSheet.create({
+    circle: { width: 92, height: 92, borderRadius: 46, borderWidth: 8, borderColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
+    circleValue: { fontSize: 20, fontWeight: '900', color: colors.green },
+    mini: { alignItems: 'center', paddingHorizontal: 6, gap: 2 },
+    miniValue: { fontSize: 22, fontWeight: '900', color: colors.text },
+    between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    skill: { fontWeight: '700', color: colors.text },
+    chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 130, marginTop: 4 },
+    column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, maxWidth: 40 },
+    columnBar: { alignSelf: 'stretch', backgroundColor: colors.action, borderRadius: 6 },
+    columnValue: { fontSize: 10, color: colors.muted },
+    week: { flexDirection: 'row', gap: 6 },
+    weekday: { flex: 1, textAlign: 'center', fontSize: 11, color: colors.faint },
+    day: { flex: 1, aspectRatio: 1, borderRadius: 9, backgroundColor: colors.subtle, alignItems: 'center', justifyContent: 'center' },
+    dayFuture: { backgroundColor: 'transparent' },
+    dayActive: { backgroundColor: colors.green },
+    dayToday: { borderWidth: 2, borderColor: colors.accent },
+    dayText: { fontSize: 11, color: colors.muted },
+    dayTextActive: { color: '#fff', fontWeight: '800' },
+  }), [colors]);
+}

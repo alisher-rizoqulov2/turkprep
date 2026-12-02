@@ -235,3 +235,38 @@ describe('Konuşma topshirish va baholash', () => {
     expect(result).toMatchObject({ score: 84, total: 100, speaking: { graded: true, feedback: 'Fikr aniq.' } });
   });
 });
+describe('Markaz xabarlari', () => {
+  it('kirishdagi suhbatni boshqa markazga ochmaydi va o‘qilmagan javobni ko‘rsatadi', async () => {
+    const guest = (await http().post('/support/guest').send({
+      centerCode: 'alpha', login: 'alpha.ali', text: 'Kirishda yordam kerak',
+    }).expect(201)).body;
+    const inbox = (await auth(t.alpha).get('/support/threads').expect(200)).body;
+    const thread = inbox.find((item: { login: string }) => item.login === 'alpha.ali');
+    expect(thread.adminUnread).toBe(true);
+    await auth(t.beta).post('/support/threads/' + thread.id + '/read').expect(404);
+    await auth(t.teacher).post('/support/threads/' + thread.id + '/read').expect(403);
+    await auth(t.alpha).post('/support/threads/' + thread.id + '/read').expect(200);
+    await auth(t.alpha).post('/support/threads/' + thread.id + '/message', { text: 'Markazga murojaat qiling' }).expect(204);
+    const status = () => http().post('/support/guest/status').send(guest).expect(200);
+    expect((await status()).body.unread).toBe(true);
+    const chat = (await http().post('/support/guest/read').send(guest).expect(200)).body;
+    expect(chat.messages).toHaveLength(2);
+    expect((await status()).body.unread).toBe(false);
+    await http().post('/support/guest/read').send({ token: '0'.repeat(64) }).expect(404);
+  });
+
+  it('markaz e‘loni va yaqin vazifa eslatmasi o‘quvchiga chiqadi', async () => {
+    await auth(t.alpha).post('/notices/center', { title: 'Mashg‘ulot', text: 'Vazifalarni ishlang' }).expect(201);
+    await auth(t.beta).post('/notices/center', { title: 'Boshqa markaz', text: 'Maxfiy' }).expect(201);
+    const upcoming = await give(await publish(t.teacher, reading), { dueAt: new Date(Date.now() + 2 * HOUR).toISOString() });
+    const notices = () => auth(t.student).get('/notices/mine').expect(200);
+    const items = (await notices()).body;
+    expect(items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'due:' + upcoming, read: false }),
+      expect.objectContaining({ title: 'Mashg‘ulot', read: false }),
+    ]));
+    expect(items).not.toEqual(expect.arrayContaining([expect.objectContaining({ title: 'Boshqa markaz' })]));
+    await auth(t.student).post('/notices/mine/read', { key: 'due:' + upcoming }).expect(204);
+    expect((await notices()).body).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'due:' + upcoming, read: true })]));
+  });
+});

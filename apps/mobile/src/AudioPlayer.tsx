@@ -1,10 +1,11 @@
+import { useColors } from './theme';
+import { useMemo } from 'react';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { serverAddress } from './api';
-import { Bar, Icon, ui } from './components';
+import { Bar, Icon, useComponentStyles } from './components';
 import * as storage from './storage';
-import { colors } from './theme';
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
@@ -13,6 +14,9 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
  * To'xtatib davom ettirish sanalmaydi. Oldinga-orqaga surish yo'q.
  */
 export function AudioPlayer(props: { url: string; maxPlays?: number | null; countKey?: string }) {
+  const colors = useColors();
+  const styles = useScreenStyles();
+  const ui = useComponentStyles();
   const { maxPlays = null, countKey } = props;
   // Imzolangan link har safar boshqacha, shuning uchun birinchisi ushlab turiladi
   const [uri] = useState(() => serverAddress() + props.url);
@@ -81,8 +85,11 @@ export function AudioPlayer(props: { url: string; maxPlays?: number | null; coun
   );
 }
 
-const styles = StyleSheet.create({
-  box: { gap: 8 },
-  button: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center' },
-  disabled: { opacity: 0.4 },
-});
+function useScreenStyles() {
+  const colors = useColors();
+  return useMemo(() => StyleSheet.create({
+    box: { gap: 8 },
+    button: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center' },
+    disabled: { opacity: 0.4 },
+  }), [colors]);
+}

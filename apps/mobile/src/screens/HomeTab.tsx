@@ -1,11 +1,15 @@
+import { useColors } from '../theme';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MeDto, MyAssignmentDto, OverviewDto } from '../../../../packages/shared/src';
-import { Badge, Bar, Empty, formatDate, Icon, IconBubble, Loading, Page, Section, ui, useLoad } from '../components';
+import { Badge, Bar, Empty, formatDate, Icon, IconBubble, Loading, Page, Section, useComponentStyles, useLoad } from '../components';
 import type { Open, TabId } from '../navigation';
 import { Skill, SKILLS } from '../skills';
-import { colors } from '../theme';
 
 export function HomeTab(props: { me: MeDto; open: Open; goTab: (tab: TabId) => void; goPractice: (skill: Skill) => void }) {
+  const colors = useColors();
+  const styles = useScreenStyles();
+  const ui = useComponentStyles();
   const overview = useLoad<OverviewDto>('/my/overview');
   const assignments = useLoad<MyAssignmentDto[]>('/my/assignments');
   const data = overview.data;
@@ -139,23 +143,26 @@ export function HomeTab(props: { me: MeDto; open: Open; goTab: (tab: TabId) => v
   );
 }
 
-const styles = StyleSheet.create({
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  logo: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  logoText: { color: '#fff', fontWeight: '900', fontSize: 20 },
-  brand: { fontSize: 18, fontWeight: '800', color: colors.text },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.accentSoft, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99 },
-  streakText: { fontWeight: '800', color: colors.accent },
-  hero: { backgroundColor: colors.navy, borderRadius: 24, padding: 20, gap: 12, overflow: 'hidden' },
-  heroRing: { position: 'absolute', width: 210, height: 210, borderRadius: 105, borderWidth: 34, borderColor: 'rgba(214,49,58,0.28)', right: -70, top: -70 },
-  heroTitle: { color: '#fff', fontSize: 28, fontWeight: '900', lineHeight: 34 },
-  heroText: { color: colors.navyText, fontSize: 14.5 },
-  heroButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accent, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 99 },
-  heroButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  heroStats: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, paddingVertical: 10, alignItems: 'center' },
-  heroValue: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  heroLabel: { color: colors.navyText, fontSize: 12 },
-  task: { borderColor: '#f3c6c9' },
-  waiting: { opacity: 0.6 },
-});
+function useScreenStyles() {
+  const colors = useColors();
+  return useMemo(() => StyleSheet.create({
+    top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    logo: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center' },
+    logoText: { color: '#fff', fontWeight: '900', fontSize: 20 },
+    brand: { fontSize: 18, fontWeight: '800', color: colors.text },
+    streak: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.accentSoft, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99 },
+    streakText: { fontWeight: '800', color: colors.accent },
+    hero: { backgroundColor: colors.navy, borderRadius: 24, padding: 20, gap: 12, overflow: 'hidden' },
+    heroRing: { position: 'absolute', width: 210, height: 210, borderRadius: 105, borderWidth: 34, borderColor: 'rgba(214,49,58,0.28)', right: -70, top: -70 },
+    heroTitle: { color: '#fff', fontSize: 28, fontWeight: '900', lineHeight: 34 },
+    heroText: { color: colors.navyText, fontSize: 14.5 },
+    heroButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.action, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 99 },
+    heroButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+    heroStats: { flexDirection: 'row', gap: 8, marginTop: 4 },
+    heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, paddingVertical: 10, alignItems: 'center' },
+    heroValue: { color: '#fff', fontSize: 18, fontWeight: '800' },
+    heroLabel: { color: colors.navyText, fontSize: 12 },
+    task: { borderColor: colors.errorBorder },
+    waiting: { opacity: 0.6 },
+  }), [colors]);
+}

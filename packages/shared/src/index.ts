@@ -410,3 +410,11 @@ export interface MonthlyReportDto {
     rating: number | null;
   }[];
 }
+
+export interface NoticeDto {
+  key: string;
+  title: string;
+  text: string;
+  date: string;
+  read: boolean;
+}

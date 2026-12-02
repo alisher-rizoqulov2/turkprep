@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useColors } from '../theme';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PracticeItemDto, PracticeStatus } from '../../../../packages/shared/src';
-import { Badge, Chips, Empty, Icon, IconBubble, Loading, Page, Title, ui, useLoad } from '../components';
+import { Badge, Chips, Empty, Icon, IconBubble, Loading, Page, Title, useComponentStyles, useLoad } from '../components';
 import type { Open } from '../navigation';
 import { Skill, SKILLS } from '../skills';
 import { SpeakingPractice } from './SpeakingPractice';
-import { colors } from '../theme';
 
 type Filter = 'all' | 'new' | 'started' | 'done';
 
@@ -17,6 +17,9 @@ const STATUS: Record<PracticeStatus, { label: string; tone: 'plain' | 'green' | 
 };
 
 function TestCard({ item, open }: { item: PracticeItemDto; open: Open }) {
+  const colors = useColors();
+  const styles = useScreenStyles();
+  const ui = useComponentStyles();
   const locked = item.status === 'locked';
   const status = STATUS[item.status];
   const look = SKILLS.find((s) => s.id === item.skill)!;
@@ -24,7 +27,7 @@ function TestCard({ item, open }: { item: PracticeItemDto; open: Open }) {
   return (
     <View style={ui.card}>
       <View style={ui.row}>
-        <IconBubble name={locked ? 'lock-closed-outline' : look.icon} tint={locked ? colors.muted : look.tint} background={locked ? '#eef0f6' : look.soft} />
+        <IconBubble name={locked ? 'lock-closed-outline' : look.icon} tint={locked ? colors.muted : look.tint} background={locked ? colors.subtle : look.soft} />
         <View style={[ui.flex, { gap: 3 }]}>
           <Text style={ui.cardTitle}>{item.title}</Text>
           <Text style={ui.muted}>{item.level} · {item.questionCount} savol · {item.durationMin} daqiqa</Text>
@@ -56,6 +59,8 @@ function TestCard({ item, open }: { item: PracticeItemDto; open: Open }) {
 }
 
 export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => void; open: Open }) {
+  const colors = useColors();
+  const styles = useScreenStyles();
   const { data, error, reload } = useLoad<PracticeItemDto[]>('/my/practice');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -113,12 +118,15 @@ export function PracticeTab(props: { skill: Skill; onSkill: (skill: Skill) => vo
   );
 }
 
-const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 14 },
-  searchInput: { flex: 1, paddingVertical: 12, fontSize: 15, color: colors.text },
-  footer: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
-  button: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 12 },
-  buttonText: { color: '#fff', fontWeight: '800' },
-  ghost: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line },
-  ghostText: { color: colors.text, fontWeight: '700' },
-});
+function useScreenStyles() {
+  const colors = useColors();
+  return useMemo(() => StyleSheet.create({
+    search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 14 },
+    searchInput: { flex: 1, paddingVertical: 12, fontSize: 15, color: colors.text },
+    footer: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
+    button: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.action, borderRadius: 12, paddingVertical: 12 },
+    buttonText: { color: '#fff', fontWeight: '800' },
+    ghost: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+    ghostText: { color: colors.text, fontWeight: '700' },
+  }), [colors]);
+}

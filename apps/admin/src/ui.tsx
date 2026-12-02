@@ -33,6 +33,7 @@ export async function run(action: () => Promise<unknown>): Promise<void> {
 /** Forma yuborish: xatoni ko'rsatadi, ikki marta bosishni to'sadi */
 export function Form(props: {
   submit: string;
+  resetOnSuccess?: boolean;
   onSubmit: (values: Record<string, string>) => Promise<void>;
   children: ReactNode;
 }) {
@@ -41,11 +42,13 @@ export function Form(props: {
 
   async function handle(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const values = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    const form = e.currentTarget;
+    const values = Object.fromEntries(new FormData(form)) as Record<string, string>;
     setBusy(true);
     setError('');
     try {
       await props.onSubmit(values);
+      if (props.resetOnSuccess) form.reset();
     } catch (err) {
       setError((err as Error).message);
     } finally {

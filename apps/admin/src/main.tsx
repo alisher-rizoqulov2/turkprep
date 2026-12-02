@@ -12,6 +12,7 @@ import { Assignments } from './pages/center/Assignments';
 import { Groups } from './pages/center/Groups';
 import { CenterHome } from './pages/center/Home';
 import { GroupPage } from './pages/center/GroupPage';
+import { Support } from './pages/center/Support';
 import { Report } from './pages/center/Report';
 import { StudentPage } from './pages/center/StudentPage';
 import { TestsPage } from './pages/center/TestsPage';
@@ -40,6 +41,7 @@ function pagesFor(me: MeDto): Page[] {
   const people: Page[] = isAdmin
     ? [
         { path: 'students', label: "O'quvchilar", icon: 'student', render: () => <People key="student" role="student" centerCode={code} /> },
+        { path: 'support', label: 'Chatlar', icon: 'inbox', render: () => <Support /> },
         { path: 'teachers', label: "O'qituvchilar", icon: 'teacher', render: () => <People key="teacher" role="teacher" centerCode={code} /> },
       ]
     : [];

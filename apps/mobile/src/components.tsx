@@ -1,8 +1,9 @@
+import { useColors } from './theme';
+import { useMemo } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps, ReactNode, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from './api';
-import { colors } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export const Icon = Ionicons;
@@ -28,6 +29,7 @@ export function useLoad<T>(path: string) {
 
 /** Bo'lim sahifasi: pastga tortib yangilash bilan */
 export function Page({ children, onRefresh }: { children: ReactNode; onRefresh?: () => Promise<unknown> }) {
+  const ui = useComponentStyles();
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
@@ -45,14 +47,18 @@ export function Page({ children, onRefresh }: { children: ReactNode; onRefresh?:
   );
 }
 
-export const Title = ({ children, sub }: { children: ReactNode; sub?: string }) => (
+export const Title = ({ children, sub }: { children: ReactNode; sub?: string }) => {
+  const ui = useComponentStyles();
+  return (
   <View>
     <Text style={ui.title}>{children}</Text>
     {sub ? <Text style={ui.muted}>{sub}</Text> : null}
   </View>
 );
+};
 
 export function Section(props: { title: string; action?: string; onAction?: () => void }) {
+  const ui = useComponentStyles();
   return (
     <View style={ui.sectionRow}>
       <Text style={ui.section}>{props.title}</Text>
@@ -74,8 +80,10 @@ export function IconBubble({ name, tint, background, size = 44 }: { name: IconNa
 }
 
 export function Badge({ label, tone = 'plain' }: { label: string; tone?: 'plain' | 'green' | 'amber' | 'red' }) {
+  const colors = useColors();
+  const ui = useComponentStyles();
   const [background, color] = {
-    plain: ['#eef0f6', '#4b5166'],
+    plain: [colors.subtle, colors.muted],
     green: [colors.greenSoft, colors.green],
     amber: [colors.amberSoft, colors.amber],
     red: [colors.accentSoft, colors.accent],
@@ -87,17 +95,23 @@ export function Badge({ label, tone = 'plain' }: { label: string; tone?: 'plain'
   );
 }
 
-export const Bar = ({ percent, color = colors.accent }: { percent: number; color?: string }) => (
+export const Bar = ({ percent, color }: { percent: number; color?: string }) => {
+  const colors = useColors();
+  const ui = useComponentStyles();
+  return (
   <View style={ui.bar}>
-    <View style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: color, height: '100%', borderRadius: 99 }} />
+    <View style={{ width: `${Math.min(100, Math.max(0, percent))}%`, backgroundColor: color ?? colors.accent, height: '100%', borderRadius: 99 }} />
   </View>
 );
+};
 
 export function Chips<T extends string>(props: {
   value: T;
   options: { value: T; label: string; icon?: IconName; count?: number }[];
   onChange: (value: T) => void;
 }) {
+  const colors = useColors();
+  const ui = useComponentStyles();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={ui.chips} style={ui.chipsScroll}>
       {props.options.map((o) => {
@@ -115,6 +129,8 @@ export function Chips<T extends string>(props: {
 }
 
 export function Empty({ icon, title, text }: { icon: IconName; title: string; text?: string }) {
+  const colors = useColors();
+  const ui = useComponentStyles();
   return (
     <View style={[ui.card, ui.empty]}>
       <IconBubble name={icon} tint={colors.muted} background="#eef0f6" size={56} />
@@ -125,6 +141,8 @@ export function Empty({ icon, title, text }: { icon: IconName; title: string; te
 }
 
 export function Loading({ error, onRetry }: { error: string; onRetry?: () => void }) {
+  const colors = useColors();
+  const ui = useComponentStyles();
   if (!error) return <ActivityIndicator size="large" color={colors.accent} style={{ marginVertical: 30 }} />;
   return (
     <Pressable style={[ui.card, ui.empty]} onPress={onRetry} accessibilityRole="button">
@@ -140,28 +158,31 @@ export const formatDate = (iso: string) => {
   return `${two(d.getDate())}.${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
-export const ui = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 28, gap: 14 },
-  title: { fontSize: 26, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 13.5, color: colors.muted },
-  link: { fontSize: 14, fontWeight: '700', color: colors.accent },
-  section: { fontSize: 18, fontWeight: '800', color: colors.text },
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.line, gap: 8 },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  flex: { flex: 1 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  half: { flexBasis: '47%', flexGrow: 1 },
-  badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
-  bar: { height: 8, borderRadius: 99, backgroundColor: '#ebedf3', overflow: 'hidden' },
-  chipsScroll: { flexGrow: 0, marginHorizontal: -16 },
-  chips: { gap: 8, paddingHorizontal: 16 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 99, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line },
-  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipTextActive: { color: '#fff' },
-  chipCount: { fontSize: 12, fontWeight: '700', color: colors.faint },
-  empty: { alignItems: 'center', paddingVertical: 28 },
-});
+export function useComponentStyles() {
+  const colors = useColors();
+  return useMemo(() => StyleSheet.create({
+    page: { padding: 16, paddingBottom: 28, gap: 14 },
+    title: { fontSize: 26, fontWeight: '800', color: colors.text },
+    muted: { fontSize: 13.5, color: colors.muted },
+    link: { fontSize: 14, fontWeight: '700', color: colors.accent },
+    section: { fontSize: 18, fontWeight: '800', color: colors.text },
+    sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+    card: { backgroundColor: colors.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.line, gap: 8 },
+    cardTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    flex: { flex: 1 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    half: { flexBasis: '47%', flexGrow: 1 },
+    badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99 },
+    badgeText: { fontSize: 12, fontWeight: '700' },
+    bar: { height: 8, borderRadius: 99, backgroundColor: colors.subtle, overflow: 'hidden' },
+    chipsScroll: { flexGrow: 0, marginHorizontal: -16 },
+    chips: { gap: 8, paddingHorizontal: 16 },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 99, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+    chipActive: { backgroundColor: colors.action, borderColor: colors.accent },
+    chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
+    chipTextActive: { color: '#fff' },
+    chipCount: { fontSize: 12, fontWeight: '700', color: colors.faint },
+    empty: { alignItems: 'center', paddingVertical: 28 },
+  }), [colors]);
+}

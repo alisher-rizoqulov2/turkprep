@@ -1,40 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import type { MeDto, TokensDto } from '../../packages/shared/src';
+import type { MeDto } from '../../packages/shared/src';
 import { Main } from './src/Main';
+import { colors, darkColors, PaletteContext } from './src/theme';
+import * as storage from './src/storage';
+import { Icon } from './src/components';
 import { PasswordForm } from './src/screens/PasswordForm';
-import { api, canChooseServer, loadServer, loadTokens, saveTokens, setSignedOutHandler } from './src/api';
-import { useServerField } from './src/ServerField';
-import { ActionButton, Field, styles } from './src/ui';
-
-function LoginScreen({ onDone }: { onDone: () => Promise<void> }) {
-  const [login, setLogin] = useState('');
-  const [password, setPassword] = useState('');
-  const server = useServerField();
-  return (
-    <>
-      <Text style={styles.title}>TurkPrep</Text>
-      <Text style={styles.text}>O'quv markazingiz bergan login va parol bilan kiring.</Text>
-      <Field label="Login" value={login} onChangeText={setLogin} textContentType="username" />
-      <Field label="Parol" value={password} onChangeText={setPassword} secureTextEntry textContentType="password" />
-      <ActionButton
-        title="Kirish"
-        onPress={async () => {
-          if (!login.trim() || !password) throw new Error('Login va parolni kiriting');
-          if (canChooseServer) await server.apply();
-          await saveTokens(null);
-          await saveTokens(await api<TokensDto>('POST', '/auth/login', { login: login.trim(), password, client: 'mobile' }));
-          await onDone();
-        }}
-      />
-      {canChooseServer ? server.field : null}
-    </>
-  );
-}
+import { api, loadServer, loadTokens, saveTokens, setSignedOutHandler } from './src/api';
+import { LoginScreen } from './src/screens/LoginScreen';
+import { ActionButton, useUiStyles } from './src/ui';
 
 function PasswordScreen({ onDone }: { onDone: () => Promise<void> }) {
+  const styles = useUiStyles();
   return (
     <>
       <Text style={styles.title}>Parolni almashtiring</Text>
@@ -43,7 +22,36 @@ function PasswordScreen({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
+type Theme = 'light' | 'dark';
+const THEME_KEY = 'turkprep.theme';
+
 export default function App() {
+  const system = useColorScheme();
+  const [choice, setChoice] = useState<Theme | null>(null);
+  useEffect(() => {
+    let current = true;
+    void storage.getItemAsync(THEME_KEY).then((saved) => {
+      if (current && (saved === 'light' || saved === 'dark')) setChoice((value) => value ?? saved);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, []);
+
+  const theme = choice ?? (system === 'dark' ? 'dark' : 'light');
+  function toggle() {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setChoice(next);
+    void storage.setItemAsync(THEME_KEY, next).catch(() => {});
+  }
+
+  return (
+    <PaletteContext.Provider value={theme === 'dark' ? darkColors : colors}>
+      <AppContent theme={theme} onToggleTheme={toggle} />
+    </PaletteContext.Provider>
+  );
+}
+
+function AppContent({ theme, onToggleTheme }: { theme: Theme; onToggleTheme: () => void }) {
+  const styles = useUiStyles();
   const [me, setMe] = useState<MeDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -116,6 +124,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safe}>
+        <View style={{ alignItems: 'flex-end', paddingHorizontal: 16 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'} onPress={onToggleTheme}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={theme === 'dark' ? 'sunny-outline' : 'moon-outline'} size={22} color={theme === 'dark' ? darkColors.text : colors.text} />
+          </Pressable>
+        </View>
         {studentReady ? (
           <Main me={me} onLogout={logout} />
         ) : (
@@ -125,7 +139,7 @@ export default function App() {
             </ScrollView>
           </KeyboardAvoidingView>
         )}
-        <StatusBar style="dark" />
+        <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

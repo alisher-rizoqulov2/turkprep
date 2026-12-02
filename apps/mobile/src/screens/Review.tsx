@@ -3,9 +3,10 @@ import { ActivityIndicator, BackHandler, ScrollView, Text, View } from 'react-na
 import type { ReviewDto } from '../../../../packages/shared/src';
 import { api } from '../api';
 import { AudioPlayer } from '../AudioPlayer';
-import { ActionButton, styles } from '../ui';
+import { ActionButton, useUiStyles } from '../ui';
 
 export function ReviewScreen(props: { path: string; initial: ReviewDto | null; onBack: () => void }) {
+  const styles = useUiStyles();
   const { path, onBack } = props;
   const [review, setReview] = useState(props.initial);
   const [error, setError] = useState('');

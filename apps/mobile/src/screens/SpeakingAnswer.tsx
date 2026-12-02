@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import type { ReviewDto } from '../../../../packages/shared/src';
 import { api } from '../api';
 import { AudioPlayer } from '../AudioPlayer';
-import { ActionButton, styles } from '../ui';
+import { ActionButton, useUiStyles } from '../ui';
 
 export function SpeakingAnswer({ path, title, prompt, deadline, onDone, onLeave }: {
   path: string;
@@ -14,6 +14,7 @@ export function SpeakingAnswer({ path, title, prompt, deadline, onDone, onLeave 
   onDone: (result: ReviewDto) => void;
   onLeave: () => void;
 }) {
+  const styles = useUiStyles();
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 48000 });
   const status = useAudioRecorderState(recorder);
   const [uri, setUri] = useState<string | null>(null);

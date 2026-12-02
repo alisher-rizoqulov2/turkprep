@@ -1,3 +1,5 @@
+import { createContext, useContext } from 'react';
+
 export const colors = {
   bg: '#f5f6fa',
   card: '#ffffff',
@@ -17,4 +19,38 @@ export const colors = {
   blueSoft: '#e8effd',
   violet: '#6a45c4',
   violetSoft: '#efeafc',
+  subtle: '#eef0f6',
+  border: '#c9c9d1',
+  danger: '#a3141a',
+  errorBorder: '#f3c6c9',
+  action: '#c2272d',
 };
+
+export const darkColors: typeof colors = {
+  bg: '#111318',
+  card: '#1b1f28',
+  line: '#313743',
+  text: '#f0f2f6',
+  muted: '#b6becd',
+  faint: '#929db0',
+  accent: '#ff8189',
+  accentSoft: '#45252c',
+  navy: '#20293c',
+  navyText: '#c4cde3',
+  green: '#80dbab',
+  greenSoft: '#1a372c',
+  amber: '#ffd08a',
+  amberSoft: '#43331c',
+  blue: '#9dbfff',
+  blueSoft: '#243750',
+  violet: '#d5b6ff',
+  violetSoft: '#382b50',
+  subtle: '#2c3240',
+  border: '#515b6f',
+  danger: '#ffb0b6',
+  errorBorder: '#80434e',
+  action: '#b92335',
+};
+
+export const PaletteContext = createContext(colors);
+export const useColors = () => useContext(PaletteContext);

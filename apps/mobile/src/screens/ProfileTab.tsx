@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useColors } from '../theme';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MeDto } from '../../../../packages/shared/src';
 import { canChooseServer, serverAddress } from '../api';
-import { Icon, IconBubble, Page, Title, ui } from '../components';
-import { colors } from '../theme';
+import { Icon, IconBubble, Page, Title, useComponentStyles } from '../components';
 import { ActionButton } from '../ui';
 import { PasswordForm } from './PasswordForm';
 
 export function ProfileTab({ me, onLogout }: { me: MeDto; onLogout: () => Promise<void> }) {
+  const colors = useColors();
+  const styles = useScreenStyles();
+  const ui = useComponentStyles();
   const [changing, setChanging] = useState(false);
   const [saved, setSaved] = useState(false);
   const initials = me.fullName.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
@@ -46,8 +49,11 @@ export function ProfileTab({ me, onLogout }: { me: MeDto; onLogout: () => Promis
   );
 }
 
-const styles = StyleSheet.create({
-  avatar: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.navy, borderWidth: 4, borderColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  initials: { color: '#fff', fontSize: 28, fontWeight: '900' },
-  name: { fontSize: 20, fontWeight: '800', color: colors.text },
-});
+function useScreenStyles() {
+  const colors = useColors();
+  return useMemo(() => StyleSheet.create({
+    avatar: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.navy, borderWidth: 4, borderColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+    initials: { color: '#fff', fontSize: 28, fontWeight: '900' },
+    name: { fontSize: 20, fontWeight: '800', color: colors.text },
+  }), [colors]);
+}

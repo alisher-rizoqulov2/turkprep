@@ -5,13 +5,14 @@ import { api } from '../api';
 import { SpeakingAnswer } from './SpeakingAnswer';
 import { AudioPlayer } from '../AudioPlayer';
 import * as storage from '../storage';
-import { ActionButton, styles } from '../ui';
+import { ActionButton, useUiStyles } from '../ui';
 
 type Answers = (number | null)[];
 
 const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 export function ExamScreen(props: { path: string; onDone: (review: ReviewDto) => void; onLeave: () => void }) {
+  const styles = useUiStyles();
   const { path, onDone, onLeave } = props;
   const [exam, setExam] = useState<ExamDto | null>(null);
   const [answers, setAnswers] = useState<Answers>([]);

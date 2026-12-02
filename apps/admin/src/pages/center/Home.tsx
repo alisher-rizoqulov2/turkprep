@@ -1,5 +1,5 @@
 import type { CenterDashboardDto } from '@turkprep/shared';
-import { Badge, Empty, formatDate, Loading, PageHead, Percent, Stat, useLoad } from '../../ui';
+import { Badge, Empty, formatDate, Loading, PageHead, Percent, Person, Stat, useLoad } from '../../ui';
 import { GroupTable } from '../GroupTable';
 
 const STEPS = [
@@ -16,15 +16,16 @@ export function CenterHome({ isTeacher }: { isTeacher: boolean }) {
       {!data ? <Loading error={error} /> : (
         <div className="stack">
           <div className="stats" style={{ marginBottom: 0 }}>
-            <Stat label="O'quvchilar" value={data.students} />
-            <Stat label="O'qiyapti (30 kun)" value={data.studying} />
-            {!isTeacher && <Stat label="Guruhsiz" value={data.withoutGroup} />}
-            {!isTeacher && <Stat label="O'qituvchilar" value={data.teachers} />}
-            <Stat label="Guruhlar" value={data.groups} />
-            <Stat label="Vazifalar" value={data.assignments} />
-            <Stat label="Topshirilgan" value={data.submissions} />
-            <Stat label="Tekshirilmagan yozma ish" value={data.pendingReview} />
-            <Stat label="O'rtacha natija" value={data.averagePercent === null ? '—' : `${data.averagePercent}%`} />
+            <Stat
+              label="O'quvchilar" value={data.students} icon="student" tone="blue"
+              hint={`${data.studying} tasi o'qiyapti${!isTeacher && data.withoutGroup ? `, ${data.withoutGroup} tasi guruhsiz` : ''}`}
+            />
+            <Stat label="Guruhlar" value={data.groups} icon="groups" tone="violet" hint={isTeacher ? 'Sizga biriktirilgan' : `${data.teachers} ta o'qituvchi`} />
+            <Stat label="Vazifalar" value={data.assignments} icon="assign" tone="amber" hint={`${data.submissions} marta topshirilgan`} />
+            <Stat
+              label="O'rtacha natija" value={data.averagePercent === null ? '—' : `${data.averagePercent}%`} icon="report" tone="green"
+              hint={data.pendingReview ? `${data.pendingReview} ta ish tekshirilmagan` : 'Hamma ish tekshirilgan'}
+            />
           </div>
           {data.pendingReview > 0 && (
             <p className="notice warn">{data.pendingReview} ta yozma ish bahoni kutyapti. <a href="#/assignments">Tekshirishga o'tish</a></p>
@@ -33,7 +34,7 @@ export function CenterHome({ isTeacher }: { isTeacher: boolean }) {
           {data.assignments === 0 && !isTeacher && (
             <div className="grid">
               {STEPS.map((s) => (
-                <a key={s.href} href={s.href} className="card pad" style={{ textDecoration: 'none', color: 'inherit' }}>
+                <a key={s.href} href={s.href} className="card pad link-card">
                   <h3>{s.title}</h3>
                   <p className="muted">{s.text}</p>
                 </a>
@@ -52,7 +53,7 @@ export function CenterHome({ isTeacher }: { isTeacher: boolean }) {
                 <tbody>
                   {data.attention.map((s) => (
                     <tr key={s.studentId}>
-                      <td><b>{s.fullName}</b></td>
+                      <td><Person name={s.fullName} href={`#/student/${s.studentId}`} /></td>
                       <td><div className="row">{s.reasons.map((r) => <Badge key={r} tone="amber">{r}</Badge>)}</div></td>
                       <td><div className="row"><a className="button ghost small" href={`#/student/${s.studentId}`}>Ko'rish</a></div></td>
                     </tr>
@@ -69,7 +70,7 @@ export function CenterHome({ isTeacher }: { isTeacher: boolean }) {
                 <tbody>
                   {data.recent.map((r, i) => (
                     <tr key={i}>
-                      <td><b>{r.studentName}</b></td>
+                      <td><Person name={r.studentName} /></td>
                       <td>{r.testTitle}</td>
                       <td><div className="row"><span>{r.score}/{r.total}</span><Percent value={Math.round((r.score / r.total) * 100)} /></div></td>
                       <td className="muted">{formatDate(r.submittedAt)}</td>

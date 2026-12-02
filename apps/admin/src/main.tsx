@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { MeDto, TokensDto } from '@turkprep/shared';
 import { api, hasTokens, saveTokens, setSignedOutHandler } from './api';
 import { Icon, IconName } from './icons';
+import { DialogHost } from './dialogs';
 import { AdminHome } from './pages/admin/Home';
 import { Centers } from './pages/admin/Centers';
 import { Tests } from './pages/admin/Tests';
@@ -14,7 +15,8 @@ import { Report } from './pages/center/Report';
 import { StudentPage } from './pages/center/StudentPage';
 import { TestsPage } from './pages/center/TestsPage';
 import { People } from './pages/center/People';
-import { Field, Form } from './ui';
+import { Avatar, Field, Form } from './ui';
+import '@fontsource-variable/inter';
 import './styles.css';
 
 interface Page {
@@ -68,8 +70,35 @@ const Brand = () => (
   </div>
 );
 
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('turkprep-theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const label = theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim';
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  function toggle() {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    localStorage.setItem('turkprep-theme', next);
+  }
+
+  return (
+    <button type="button" className="icon-btn theme-toggle" onClick={toggle} aria-label={label} title={label}>
+      <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+    </button>
+  );
+}
+
 function Shell({ me, onLogout }: { me: MeDto; onLogout: () => void }) {
   const path = useHashPath();
+  const [menuOpen, setMenuOpen] = useState(() => !window.matchMedia('(max-width: 500px)').matches);
+  const menuLabel = menuOpen ? 'Menyuni yopish' : 'Menyuni ochish';
   const pages = pagesFor(me);
   // "group/<id>" va "student/<id>" menyuda yo'q ichki sahifalar
   const [section, param] = path.split('/');
@@ -85,8 +114,8 @@ function Shell({ me, onLogout }: { me: MeDto; onLogout: () => void }) {
     document.querySelector('.nav a.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [page.path]);
   return (
-    <div className="shell">
-      <aside className="side">
+    <div className={menuOpen ? 'shell' : 'shell menu-closed'}>
+      <aside className="side" id="panel-sidebar" hidden={!menuOpen}>
         <Brand />
         <nav className="nav">
           {pages.map((p) => (
@@ -96,14 +125,18 @@ function Shell({ me, onLogout }: { me: MeDto; onLogout: () => void }) {
           ))}
         </nav>
         <div className="me">
-          <div>
-            <strong>{me.fullName}</strong>
-            <small>{me.center ? `${me.center.name}${me.role === 'teacher' ? " · O'qituvchi" : ''}` : 'Super admin'}</small>
+          <Avatar name={me.fullName} />
+          <div className="who">
+            <strong title={me.fullName}>{me.fullName}</strong>
+            <small title={me.center?.name}>{me.center ? `${me.center.name}${me.role === 'teacher' ? " · O'qituvchi" : ''}` : 'Platforma egasi'}</small>
           </div>
-          <button onClick={onLogout}>Chiqish</button>
+          <button className="icon-btn" onClick={onLogout} title="Chiqish" aria-label="Chiqish"><Icon name="logout" /></button>
         </div>
       </aside>
       <main className="content">
+        <button type="button" className="side-toggle" aria-label={menuLabel} title={menuLabel} aria-controls="panel-sidebar" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          <Icon name="chevronRight" size={18} />
+        </button>
         <div className="print-only print-head">
           <b>{me.center?.name ?? 'TurkPrep'}</b>
           <span>{new Date().toLocaleDateString('ru-RU')} · {me.fullName}</span>
@@ -143,27 +176,43 @@ function App() {
     setError('');
   }
 
-  if (loading) return <div className="auth"><div className="card">Yuklanmoqda…</div></div>;
+  if (loading) return <div className="auth plain"><div className="auth-form"><div><div className="loading">Yuklanmoqda…</div></div></div></div>;
 
   if (!me) {
     return (
       <div className="auth">
-        <div className="card">
+        <div className="auth-art">
           <Brand />
-          <p className="muted" style={{ margin: 0 }}>O'quv markazlari uchun boshqaruv paneli</p>
-          {error && (
-            <p className="error">
-              {error} {hasTokens() && <button className="link" onClick={logout}>Chiqish</button>}
-            </p>
-          )}
-          <Form submit="Kirish" onSubmit={async (v) => {
-            saveTokens(null);
-            saveTokens(await api<TokensDto>('POST', '/auth/login', { ...v, client: 'panel' }));
-            await loadMe();
-          }}>
-            <Field label="Login" name="login" required autoComplete="username" />
-            <Field label="Parol" name="password" type="password" required autoComplete="current-password" />
-          </Form>
+          <div className="letters" aria-hidden="true">
+            {['ç', 'ğ', 'ı', 'ö', 'ş', 'ü'].map((l) => <span key={l} lang="tr">{l}</span>)}
+          </div>
+          <div>
+            <h2>Turk tili imtihoniga tayyorlang</h2>
+            <p>Guruhlar, vazifalar, imtihonlar va natijalar bir joyda. O'quvchilar telefon ilovasida ishlaydi.</p>
+          </div>
+        </div>
+        <div className="auth-form">
+          <div>
+            <Brand />
+            <div>
+              <h1>Xush kelibsiz</h1>
+              <p>Boshqaruv paneliga kirish</p>
+            </div>
+            {error && (
+              <p className="error">
+                {error} {hasTokens() && <button className="link" onClick={logout}>Chiqish</button>}
+              </p>
+            )}
+            <Form submit="Kirish" onSubmit={async (v) => {
+              saveTokens(null);
+              saveTokens(await api<TokensDto>('POST', '/auth/login', { ...v, client: 'panel' }));
+              await loadMe();
+            }}>
+              <Field label="Login" name="login" required autoComplete="username" />
+              <Field label="Parol" name="password" type="password" required autoComplete="current-password" />
+            </Form>
+            <p className="muted" style={{ fontSize: 13 }}>O'quvchilar telefon ilovasi orqali kiradi.</p>
+          </div>
         </div>
       </div>
     );
@@ -171,20 +220,22 @@ function App() {
 
   if (me.mustChangePassword) {
     return (
-      <div className="auth">
-        <div className="card">
-          <h2>Parolni almashtiring</h2>
-          <p className="muted" style={{ margin: 0 }}>
-            Bu parolni tizim ma'muri ko'ra oladi. Boshqa joyda ishlatadigan parolingizni qo'ymang.
-          </p>
-          <Form submit="Saqlash" onSubmit={async (v) => {
-            await api('POST', '/auth/change-password', v);
-            await loadMe();
-          }}>
-            <Field label="Joriy parol" name="currentPassword" type="password" required />
-            <Field label="Yangi parol" name="newPassword" type="password" required minLength={8} maxLength={72} autoComplete="new-password" />
-          </Form>
-          <button className="ghost" onClick={logout}>Chiqish</button>
+      <div className="auth plain">
+        <div className="auth-form">
+          <div className="card pad">
+            <div>
+              <h2>Parolni almashtiring</h2>
+              <p>Bu parolni tizim ma'muri ko'ra oladi. Boshqa joyda ishlatadigan parolingizni qo'ymang.</p>
+            </div>
+            <Form submit="Saqlash" onSubmit={async (v) => {
+              await api('POST', '/auth/change-password', v);
+              await loadMe();
+            }}>
+              <Field label="Joriy parol" name="currentPassword" type="password" required />
+              <Field label="Yangi parol" name="newPassword" type="password" required minLength={8} maxLength={72} autoComplete="new-password" />
+            </Form>
+            <button className="ghost" onClick={logout}>Chiqish</button>
+          </div>
         </div>
       </div>
     );
@@ -193,4 +244,4 @@ function App() {
   return <Shell me={me} onLogout={logout} />;
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><ThemeToggle /><App /><DialogHost /></StrictMode>);

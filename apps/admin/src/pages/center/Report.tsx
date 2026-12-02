@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { GroupDto, MonthlyReportDto } from '@turkprep/shared';
-import { Empty, Loading, matches, PageHead, Percent, PrintButton, Search, Stat, useLoad } from '../../ui';
+import { Empty, Loading, matches, PageHead, Percent, Person, PrintButton, Search, Stat, useLoad } from '../../ui';
 
 const currentMonth = () => {
   const now = new Date();
@@ -64,7 +64,7 @@ export function Report() {
                   {data.rows.filter((r) => matches(query, r.fullName, ...r.groups)).map((r) => (
                     <tr key={r.studentId}>
                       <td><b>{r.rank === null ? '—' : (r.rating ? MEDALS[r.rank - 1] : undefined) ?? r.rank}</b></td>
-                      <td><a href={`#/student/${r.studentId}`}><b>{r.fullName}</b></a><div className="muted">{r.groups.join(', ')}</div></td>
+                      <td><Person name={r.fullName} sub={r.groups.join(', ')} href={`#/student/${r.studentId}`} /></td>
                       <td>{r.examAverage === null ? <span className="muted">—</span> : `${r.examAverage}%`}</td>
                       <td>{r.homeworkAverage === null ? <span className="muted">—</span> : `${r.homeworkAverage}%`}</td>
                       <td>{r.done} / {r.counted}{r.completion !== null && <div className="muted">{r.completion}%</div>}</td>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { CenterDto, UserDto } from '@turkprep/shared';
+import { ask } from '../../dialogs';
 import { api } from '../../api';
-import { AccountFields, Badge, Empty, Field, Form, Loading, matches, Modal, PageHead, PasswordCell, run, Search, useLoad } from '../../ui';
+import { AccountFields, Badge, Empty, Field, Form, Loading, matches, Modal, PageHead, PasswordCell, Person, run, Search, useLoad } from '../../ui';
 
 const numberOrNull = (v: string) => (v === '' ? null : Number(v));
 
@@ -91,7 +92,7 @@ export function Centers() {
   const close = () => setDialog(null);
 
   const toggle = (c: CenterDto) => run(async () => {
-    if (c.isActive && !confirm(`"${c.name}" bloklansinmi? Hamma foydalanuvchisi darhol chiqib ketadi.`)) return;
+    if (c.isActive && !(await ask(`"${c.name}" bloklansinmi?`, 'Hamma foydalanuvchisi darhol chiqib ketadi.', 'Bloklash'))) return;
     await api('PATCH', `/centers/${c.id}`, { isActive: !c.isActive });
     await reload();
   });
@@ -108,12 +109,11 @@ export function Centers() {
           )}
           {data.length === 0 ? <Empty title="Hozircha markaz yo'q">Birinchi markazni qo'shing.</Empty> : (
             <table>
-              <thead><tr><th>Nomi</th><th>Kod</th><th>O'quvchilar</th><th>Muddat</th><th>Holat</th><th /></tr></thead>
+              <thead><tr><th>Markaz</th><th>O'quvchilar</th><th>Muddat</th><th>Holat</th><th /></tr></thead>
               <tbody>
                 {data.filter((c) => matches(query, c.name, c.code)).map((c) => (
                   <tr key={c.id}>
-                    <td><b>{c.name}</b></td>
-                    <td>{c.code}</td>
+                    <td><Person name={c.name} sub={c.code} /></td>
                     <td>{c.studentCount} / {c.studentLimit ?? '∞'}</td>
                     <td>{c.expiresAt ?? 'cheksiz'}</td>
                     <td>{c.isActive ? <Badge tone="green">Faol</Badge> : <Badge tone="red">Bloklangan</Badge>}</td>

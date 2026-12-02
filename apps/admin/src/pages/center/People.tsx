@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import type { GroupDto, UserDto } from '@turkprep/shared';
+import { ask } from '../../dialogs';
 import { api } from '../../api';
-import { AccountFields, Badge, Empty, Field, Form, Loading, Modal, PageHead, PasswordCell, run, useLoad } from '../../ui';
+import { AccountFields, Badge, Empty, Field, Form, Loading, Modal, PageHead, PasswordCell, Person, run, useLoad } from '../../ui';
 import { ImportUsers } from './ImportUsers';
+import { Icon } from '../../icons';
 
 const WORDS = {
   student: { title: "O'quvchilar", one: "o'quvchi" },
@@ -30,7 +32,7 @@ export function People({ role, centerCode }: { role: 'student' | 'teacher'; cent
   };
 
   const toggle = (u: UserDto) => run(async () => {
-    if (u.isActive && !confirm(`${u.fullName} bloklansinmi?`)) return;
+    if (u.isActive && !(await ask(`${u.fullName} bloklansinmi?`, 'U hamma qurilmadan chiqariladi.', 'Bloklash'))) return;
     await api('PATCH', `/users/${u.id}`, { isActive: !u.isActive });
     await users.reload();
   });
@@ -57,18 +59,17 @@ export function People({ role, centerCode }: { role: 'student' | 'teacher'; cent
           <div className="table-wrap">
             {shown.length === 0 ? <Empty title={users.data.length ? 'Hech narsa topilmadi' : `Hozircha ${words.one} yo'q`} /> : (
               <table>
-                <thead><tr><th>Ism</th><th>Login</th><th>Parol</th><th>Guruh</th><th>Holat</th><th /></tr></thead>
+                <thead><tr><th>Ism va login</th><th>Parol</th><th>Guruh</th><th>Holat</th><th /></tr></thead>
                 <tbody>
                   {shown.map((u) => (
                     <tr key={u.id}>
-                      <td>{role === 'student' ? <a href={`#/student/${u.id}`}><b>{u.fullName}</b></a> : <b>{u.fullName}</b>}</td>
-                      <td>{u.login}</td>
+                      <td><Person name={u.fullName} sub={u.login} href={role === 'student' ? `#/student/${u.id}` : undefined} /></td>
                       <td><PasswordCell key={version} url={`/users/${u.id}/password`} /></td>
                       <td>{groupNames(u).map((n) => <Badge key={n}>{n}</Badge>)}{groupNames(u).length === 0 && <span className="muted">—</span>}</td>
                       <td>{u.isActive ? <Badge tone="green">Faol</Badge> : <Badge tone="red">Bloklangan</Badge>}</td>
                       <td>
                         <div className="row">
-                          <button className="ghost small" onClick={() => open({ kind: 'rename', user: u })}>Ism</button>
+                          <button className="icon-btn" title="Ismni o'zgartirish" aria-label="Ismni o'zgartirish" onClick={() => open({ kind: 'rename', user: u })}><Icon name="edit" size={17} /></button>
                           <button className="ghost small" onClick={() => open({ kind: 'reset', user: u })}>Yangi parol</button>
                           <button className="ghost small" onClick={() => toggle(u)}>{u.isActive ? 'Bloklash' : 'Ochish'}</button>
                         </div>
@@ -94,7 +95,7 @@ export function People({ role, centerCode }: { role: 'student' | 'teacher'; cent
       )}
       {dialog?.kind === 'import' && (
         <Modal title="Excel'dan qo'shish" wide onClose={close}>
-          <ImportUsers role={role} centerCode={centerCode} onDone={(count) => done(`${count} ta akkaunt qo'shildi. Parollarni "Ko'rsatish" bilan ko'rasiz.`)} />
+          <ImportUsers role={role} centerCode={centerCode} onDone={(count) => done(`${count} ta akkaunt qo'shildi. Parollarni ko'z belgisi orqali ko'rasiz.`)} />
         </Modal>
       )}
       {dialog?.kind === 'reset' && (

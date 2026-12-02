@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CenterOverviewDto, OverviewStudentDto } from '@turkprep/shared';
-import { Badge, Empty, formatDate, Loading, matches, Percent, Search, Select, Stat, useLoad } from '../../ui';
+import { Badge, Empty, formatDate, Loading, matches, Percent, Person, Search, Select, Stat, useLoad } from '../../ui';
 import { GroupTable } from '../GroupTable';
 
 const FILTERS: [string, string][] = [
@@ -45,11 +45,13 @@ export function CenterOverview({ id }: { id: string }) {
   return (
     <>
       <div className="stats">
-        <Stat label="O'quvchilar" value={data.students} />
-        <Stat label="O'qiyapti (30 kun)" value={data.studying} />
-        <Stat label="Guruhsiz" value={data.withoutGroup} />
-        <Stat label="O'qituvchilar" value={data.teachers} />
-        <Stat label="Guruhlar" value={data.groups} />
+        <Stat
+          label="O'quvchilar" value={data.students} icon="student" tone="blue"
+          hint={data.withoutGroup ? `${data.withoutGroup} tasi guruhsiz` : 'Hammasi guruhda'}
+        />
+        <Stat label="O'qiyapti" value={data.studying} icon="activity" tone="green" hint="Oxirgi 30 kunda" />
+        <Stat label="O'qituvchilar" value={data.teachers} icon="teacher" tone="violet" />
+        <Stat label="Guruhlar" value={data.groups} icon="groups" tone="amber" />
       </div>
       <div className="tabs">
         {tabs.map(([value, label]) => (
@@ -71,7 +73,7 @@ export function CenterOverview({ id }: { id: string }) {
             <tbody>
               {students.map((s) => (
                 <tr key={s.id}>
-                  <td><b>{s.fullName}</b><div className="muted">{s.login}</div></td>
+                  <td><Person name={s.fullName} sub={s.login} /></td>
                   <td>{s.groups.join(', ') || <span className="muted">guruhsiz</span>}</td>
                   <td><Status student={s} /></td>
                   <td>{s.submissions}</td>
@@ -88,7 +90,7 @@ export function CenterOverview({ id }: { id: string }) {
             <tbody>
               {teachers.map((t) => (
                 <tr key={t.id}>
-                  <td><b>{t.fullName}</b><div className="muted">{t.login}</div></td>
+                  <td><Person name={t.fullName} sub={t.login} /></td>
                   <td>{t.groups.join(', ') || <span className="muted">guruh yo'q</span>}</td>
                   <td>{t.students}</td>
                   <td>{t.isActive ? <Badge tone="green">Faol</Badge> : <Badge tone="red">Bloklangan</Badge>}</td>

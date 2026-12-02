@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { GroupDto, UserDto } from '@turkprep/shared';
+import { ask } from '../../dialogs';
 import { api } from '../../api';
 import { Badge, Empty, Field, Form, Loading, Modal, PageHead, run, useLoad } from '../../ui';
 
@@ -66,7 +67,7 @@ export function Groups({ isAdmin }: { isAdmin: boolean }) {
   const students = people.data?.filter((u) => u.role === 'student') ?? [];
 
   const remove = (g: GroupDto) => run(async () => {
-    if (!confirm(`"${g.name}" guruhi o'chirilsinmi? O'quvchi akkauntlari qoladi.`)) return;
+    if (!(await ask(`"${g.name}" guruhi o'chirilsinmi?`, "O'quvchi akkauntlari qoladi.", "O'chirish"))) return;
     await api('DELETE', `/groups/${g.id}`);
     await groups.reload();
   });

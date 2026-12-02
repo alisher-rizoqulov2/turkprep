@@ -1,5 +1,7 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
+import { notify } from './dialogs';
+import { Icon, IconName } from './icons';
 
 /** GET so'rovi: ma'lumot, xato va qayta yuklash */
 export function useLoad<T>(path: string | null) {
@@ -24,7 +26,7 @@ export async function run(action: () => Promise<unknown>): Promise<void> {
   try {
     await action();
   } catch (e) {
-    alert((e as Error).message);
+    await notify('Amal bajarilmadi', (e as Error).message);
   }
 }
 
@@ -109,15 +111,39 @@ export function PageHead(props: { title: string; sub?: string; children?: ReactN
   );
 }
 
-export const Stat = ({ label, value }: { label: string; value: ReactNode }) => (
+export type Tone = 'red' | 'green' | 'blue' | 'violet' | 'amber';
+
+export const Stat = (props: { label: string; value: ReactNode; hint?: ReactNode; icon?: IconName; tone?: Tone }) => (
   <div className="card stat">
-    <span>{label}</span>
-    <b>{value}</b>
+    <div className="stat-top">
+      <span>{props.label}</span>
+      {props.icon && <i className={`chip ${props.tone ?? ''}`}><Icon name={props.icon} size={18} /></i>}
+    </div>
+    <b>{props.value}</b>
+    {props.hint && <div className="hint">{props.hint}</div>}
   </div>
 );
 
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
+/** Bir odamga har doim bir xil rang */
+const toneOf = (name: string) => [...name].reduce((n, c) => n + c.charCodeAt(0), 0) % 5;
+
+export const Avatar = ({ name }: { name: string }) => <span className={`avatar tone-${toneOf(name)}`} aria-hidden="true">{initials(name)}</span>;
+
+/** Jadvaldagi odam: rasm o'rnida bosh harflar, ism va ostida login */
+export const Person = ({ name, sub, href }: { name: string; sub?: ReactNode; href?: string }) => {
+  const body = (
+    <span className="person">
+      <Avatar name={name} />
+      <span><b>{name}</b>{sub && <small>{sub}</small>}</span>
+    </span>
+  );
+  return href ? <a href={href}>{body}</a> : body;
+};
+
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
   <div className="empty">
+    <i className="chip"><Icon name="inbox" size={22} /></i>
     <b>{title}</b>
     {children}
   </div>
@@ -130,14 +156,14 @@ export const Badge = ({ tone, children }: { tone?: 'green' | 'red' | 'amber'; ch
 export const Percent = ({ value }: { value: number | null }) =>
   value === null ? <span className="muted">—</span> : (
     <div className="row" style={{ flexWrap: 'nowrap' }}>
-      <div className="bar" style={{ width: 90 }}><i style={{ width: `${value}%` }} /></div>
+      <div className={`bar ${value >= 75 ? 'good' : value >= 50 ? 'mid' : ''}`} style={{ width: 90 }}><i style={{ width: `${value}%` }} /></div>
       <b>{value}%</b>
     </div>
   );
 
 /** Yuklanish va xato holatlari */
 export function Loading({ error }: { error: string }) {
-  return error ? <p className="error">{error}</p> : <p className="muted">Yuklanmoqda…</p>;
+  return error ? <p className="error">{error}</p> : <div className="loading">Yuklanmoqda…</div>;
 }
 
 export const formatDate = (iso: string | null) =>
@@ -164,8 +190,8 @@ export function PasswordCell({ url }: { url: string }) {
   return (
     <span className="password">
       <code>{value ?? '••••••••'}</code>
-      <button type="button" className="ghost small" onClick={toggle} disabled={busy}>
-        {value === null ? "Ko'rsatish" : 'Yashirish'}
+      <button type="button" className="icon-btn" onClick={toggle} disabled={busy} title={value === null ? "Parolni ko'rsatish" : 'Yashirish'} aria-label={value === null ? "Parolni ko'rsatish" : 'Parolni yashirish'}>
+        <Icon name={value === null ? 'eye' : 'eyeOff'} size={17} />
       </button>
     </span>
   );

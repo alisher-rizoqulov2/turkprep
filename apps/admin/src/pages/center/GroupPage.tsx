@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CellStatus, GroupOverviewDto } from '@turkprep/shared';
-import { Badge, Empty, formatDate, Loading, matches, PageHead, Percent, PrintButton, Search, Select, Stat, useLoad } from '../../ui';
+import { Badge, Empty, formatDate, Loading, matches, PageHead, Percent, Person, PrintButton, Search, Select, Stat, useLoad } from '../../ui';
 import { KindBadge, STATUS_LABEL } from './labels';
 
 function Cell({ status, percent }: { status: CellStatus; percent: number | null }) {
@@ -51,7 +51,7 @@ export function GroupPage({ id }: { id: string }) {
             <tbody>
               {shown.map((s) => (
                 <tr key={s.id}>
-                  <td><b>{s.fullName}</b><div className="muted">{s.login}</div>{!s.isActive && <Badge tone="red">Bloklangan</Badge>}</td>
+                  <td><Person name={s.fullName} sub={s.login} />{!s.isActive && <Badge tone="red">Bloklangan</Badge>}</td>
                   <td>{s.done} / {s.assigned}</td>
                   <td>{s.missed ? <Badge tone="red">{s.missed}</Badge> : <span className="muted">0</span>}</td>
                   <td><Percent value={s.averagePercent} /></td>

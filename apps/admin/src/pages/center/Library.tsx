@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { TestDto, TestSummaryDto } from '@turkprep/shared';
+import { notify } from '../../dialogs';
 import { api } from '../../api';
 import { AudioPreview, SKILL_LABEL } from '../../audio';
 import { Badge, Empty, Loading, matches, Modal, PageHead, run, Search, Select, useLoad } from '../../ui';
@@ -35,7 +36,7 @@ export function Library() {
               <div className="muted">{SKILL_LABEL[t.skill]}{t.skill !== 'yazma' && ` · ${t.questionCount} savol`}</div>
               <div className="row">
                 <button className="ghost small" onClick={() => run(async () => setTest(await api<TestDto>('GET', `/library/${t.id}`)))}>Ko'rib chiqish</button>
-                <button className="ghost small" onClick={() => run(async () => { await api('POST', `/admin/tests/${t.id}/copy`); alert('Nusxa "Markaz testlari"ga qoralama sifatida qo\'shildi'); })}>Nusxa olish</button>
+                <button className="ghost small" onClick={() => run(async () => { await api('POST', `/admin/tests/${t.id}/copy`); await notify('Nusxa olindi', '"Markaz testlari"ga qoralama sifatida qo\'shildi.'); })}>Nusxa olish</button>
               </div>
             </div>
           ))}

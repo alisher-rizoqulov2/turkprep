@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Passage, Question, TestDto, TestSkill, WritingTask } from '@turkprep/shared';
 import { AudioField } from '../../audio';
+import { ask } from '../../dialogs';
 import { api } from '../../api';
 import { PageHead } from '../../ui';
 
@@ -67,8 +68,8 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
     }
   }
 
-  const cancel = () => {
-    if (snapshot === initial || confirm('Saqlanmagan o\'zgarishlar yo\'qoladi. Chiqilsinmi?')) onClose();
+  const cancel = async () => {
+    if (snapshot === initial || await ask('Saqlamasdan chiqilsinmi?', "O'zgarishlar yo'qoladi.", 'Chiqish')) onClose();
   };
 
   return (
@@ -119,7 +120,9 @@ export function TestEditor({ test, onClose }: { test: TestDto | null; onClose: (
             <div className="row between">
               <h3>{i + 1}-{listening ? 'audio' : 'matn'}</h3>
               {passages.length > 1 && (
-                <button className="ghost small" onClick={() => confirm('Matn va savollari o\'chirilsinmi?') && setPassages(passages.filter((_, n) => n !== i))}>
+                <button className="ghost small" onClick={async () => {
+                  if (await ask("Bu qism o'chirilsinmi?", "Matni va savollari ham o'chadi.", "O'chirish")) setPassages((all) => all.filter((_, n) => n !== i));
+                }}>
                   Matnni o'chirish
                 </button>
               )}

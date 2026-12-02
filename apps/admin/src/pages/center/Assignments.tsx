@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { AssignmentDto, GroupDto, ResultRowDto, ResultsDto, TestSummaryDto } from '@turkprep/shared';
+import { ask } from '../../dialogs';
 import { api } from '../../api';
 import { EssayReview } from './EssayReview';
+import { Icon } from '../../icons';
 import { KindBadge, StateBadge } from './labels';
-import { Badge, Empty, formatDate, Form, Loading, Modal, PageHead, matches, Percent, run, Search, Select, Stat, useLoad } from '../../ui';
+import { Badge, Empty, formatDate, Form, Loading, Modal, PageHead, matches, Percent, Person, run, Search, Select, Stat, useLoad } from '../../ui';
 
 function Status({ row }: { row: ResultRowDto }) {
   if (row.needsReview) return <Badge tone="red">Tekshirilmagan</Badge>;
@@ -36,7 +38,7 @@ function Results({ id, onBack }: { id: string; onBack: () => void }) {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.studentId}>
-                    <td><a href={`#/student/${r.studentId}`}><b>{r.fullName}</b></a><div className="muted">{r.login}</div></td>
+                    <td><Person name={r.fullName} sub={r.login} href={`#/student/${r.studentId}`} /></td>
                     <td><Status row={r} /></td>
                     <td>{r.score === null ? '—' : `${r.score}/${r.total}`}</td>
                     <td><Percent value={r.score === null ? null : Math.round((r.score / r.total!) * 100)} /></td>
@@ -145,7 +147,7 @@ export function Assignments() {
   if (viewing) return <Results id={viewing} onBack={() => { setViewing(null); void reload(); }} />;
 
   const remove = (a: AssignmentDto) => run(async () => {
-    if (!confirm(`"${a.testTitle}" vazifasi ${a.groupName} guruhidan olib tashlansinmi?`)) return;
+    if (!(await ask('Vazifa olib tashlansinmi?', `"${a.testTitle}" — ${a.groupName} guruhidan.`, "Olib tashlash"))) return;
     await api('DELETE', `/assignments/${a.id}`);
     await reload();
   });
@@ -170,20 +172,19 @@ export function Assignments() {
           )}
           {data.length === 0 ? <Empty title="Hozircha vazifa yo'q">Guruhga birinchi testni bering.</Empty> : shown.length === 0 ? <Empty title="Hech narsa topilmadi" /> : (
             <table>
-              <thead><tr><th>Test</th><th>Turi</th><th>Guruh</th><th>Muddat</th><th>Topshirgan</th><th>O'rtacha</th><th /></tr></thead>
+              <thead><tr><th>Test va guruh</th><th>Turi</th><th>Muddat</th><th>Topshirgan</th><th>O'rtacha</th><th /></tr></thead>
               <tbody>
                 {shown.map((a) => (
                   <tr key={a.id}>
-                    <td><b>{a.testTitle}</b></td>
+                    <td style={{ minWidth: 190 }}><b>{a.testTitle}</b><div className="muted">{a.groupName}</div></td>
                     <td><div className="stack tight"><KindBadge kind={a.kind} /><StateBadge state={a.state} /></div></td>
-                    <td><Badge>{a.groupName}</Badge></td>
                     <td className="muted">{a.state === 'scheduled' && <>ochiladi: {formatDate(a.opensAt)}<br /></>}{formatDate(a.dueAt)}</td>
                     <td>{a.submittedCount} / {a.studentCount}{a.pendingReview > 0 && <div><Badge tone="red">{a.pendingReview} ta tekshirilmagan</Badge></div>}</td>
                     <td><Percent value={a.averagePercent} /></td>
                     <td>
                       <div className="row">
                         <button className="small" onClick={() => setViewing(a.id)}>Natijalar</button>
-                        <button className="ghost small" onClick={() => remove(a)}>O'chirish</button>
+                        <button className="icon-btn" title="Vazifani olib tashlash" aria-label="Vazifani olib tashlash" onClick={() => remove(a)}><Icon name="trash" size={17} /></button>
                       </div>
                     </td>
                   </tr>

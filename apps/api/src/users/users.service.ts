@@ -18,12 +18,14 @@ export interface NewUser {
   password: string;
   fullName: string;
   role: Role;
+  phone?: string;
 }
 
 export const toUserDto = (u: User): UserDto => ({
   id: u.id,
   login: u.login,
   fullName: u.fullName,
+  ...(u.role === 'student' ? { phone: u.phone } : {}),
   role: u.role,
   isActive: u.isActive,
   createdAt: u.createdAt.toISOString(),
@@ -87,13 +89,17 @@ export class UsersService {
         passwordHash,
         passwordEnc: this.vault.encrypt(input.password, login),
         fullName: input.fullName.trim(),
+        phone: input.role === 'student' ? input.phone ?? null : null,
         role: input.role,
         isActive: true,
         mustChangePassword: center.forcePasswordChange,
       }));
       return toUserDto(user);
     } catch (e) {
-      if (isUniqueViolation(e)) throw new ConflictException('Bu login band');
+      if (isUniqueViolation(e)) {
+        const constraint = (e as { driverError?: { constraint?: string } }).driverError?.constraint;
+        throw new ConflictException(constraint === 'ux_users_center_phone' ? 'Bu telefon raqami markazda band' : 'Bu login band');
+      }
       throw e;
     }
   }
@@ -112,7 +118,7 @@ export class UsersService {
     return user;
   }
 
-  async update(actor: Actor, id: string, patch: { fullName?: string; isActive?: boolean }): Promise<UserDto> {
+  async update(actor: Actor, id: string, patch: { fullName?: string; isActive?: boolean; phone?: string | null }): Promise<UserDto> {
     const centerId = this.centerOf(actor);
     return this.db.transaction(async (em) => {
       const center = await em.findOneOrFail(Center, { where: { id: centerId }, lock: { mode: 'pessimistic_write' } });
@@ -122,7 +128,17 @@ export class UsersService {
       }
       if (patch.fullName !== undefined) user.fullName = patch.fullName.trim();
       if (patch.isActive !== undefined) user.isActive = patch.isActive;
-      await em.save(user);
+      if (patch.phone !== undefined && user.role === 'student' && user.phone !== patch.phone) {
+        user.phone = patch.phone;
+        user.recoveryHash = null;
+        user.recoveryExpiresAt = null;
+      }
+      try {
+        await em.save(user);
+      } catch (e) {
+        if (isUniqueViolation(e)) throw new ConflictException('Bu telefon raqami markazda band');
+        throw e;
+      }
       if (!user.isActive) await em.delete(Session, { userId: user.id });
       return toUserDto(user);
     });
@@ -184,6 +200,8 @@ export class UsersService {
       mustChangePassword: center.forcePasswordChange,
       failedAttempts: 0,
       lockedUntil: null,
+      recoveryHash: null,
+      recoveryExpiresAt: null,
     });
     await em.delete(Session, { userId: user.id });
   }

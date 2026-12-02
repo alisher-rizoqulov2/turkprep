@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import helmet from 'helmet';
+import { TelegramRecoveryController } from './auth/telegram-recovery.controller';
 import { AuthController } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
@@ -44,7 +45,7 @@ export class AppModule {
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
       ],
       controllers: [
-        AuthController, CentersController, UsersController, GroupsController, AdminTestsController,
+        AuthController, TelegramRecoveryController, CentersController, UsersController, GroupsController, AdminTestsController,
         LibraryController, AssignmentsController, MyController, DashboardController,
         StudentController, InsightsController, HealthController, MediaController, SupportController, NoticesController,
       ],

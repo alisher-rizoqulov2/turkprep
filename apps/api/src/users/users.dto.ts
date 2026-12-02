@@ -2,6 +2,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { normalizePhone } from '../common/phone';
 import { IsPassword } from '../common/password';
 
 export class UserAccountBody {
@@ -15,6 +17,9 @@ export class UserAccountBody {
 
 export class CreateUserBody extends UserAccountBody {
   @IsIn(['teacher', 'student']) role: 'teacher' | 'student';
+
+  @IsOptional() @Transform(({ value }) => typeof value === 'string' ? normalizePhone(value) : value)
+  @Matches(/^\+[1-9]\d{7,14}$/) phone?: string;
 }
 
 export class ImportUsersBody {
@@ -25,6 +30,8 @@ export class ImportUsersBody {
 export class UpdateUserBody {
   @IsOptional() @IsString() @Matches(/\S/) @MaxLength(120) fullName?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @Transform(({ value }) => typeof value === 'string' ? normalizePhone(value) : value)
+  @Matches(/^\+[1-9]\d{7,14}$/) phone?: string | null;
 }
 
 export class ResetPasswordBody {

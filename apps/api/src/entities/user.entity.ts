@@ -8,6 +8,9 @@ import { Center } from './center.entity';
 // super_admin markazsiz, qolgan hamma albatta bitta markazda
 @Check('ck_users_center', `(role = 'super_admin') = (center_id IS NULL)`)
 @Index('ix_users_center_role', ['centerId', 'role'])
+@Index('ux_users_center_phone', ['centerId', 'phone'], { unique: true, where: 'phone IS NOT NULL' })
+@Index('ix_users_phone', ['phone'], { where: 'phone IS NOT NULL' })
+@Index('ux_users_recovery_hash', ['recoveryHash'], { unique: true, where: 'recovery_hash IS NOT NULL' })
 export class User {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'pk_users' })
   id: string;
@@ -18,6 +21,15 @@ export class User {
 
   @Column({ type: 'varchar', length: 64 })
   login: string;
+
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  phone: string | null;
+
+  @Column({ name: 'recovery_hash', type: 'varchar', length: 64, nullable: true, select: false })
+  recoveryHash: string | null;
+
+  @Column({ name: 'recovery_expires_at', type: 'timestamptz', nullable: true, select: false })
+  recoveryExpiresAt: Date | null;
 
   @Column({ name: 'password_hash', type: 'varchar', length: 100, select: false })
   passwordHash: string;

@@ -42,7 +42,7 @@ export function People({ role, centerCode }: { role: 'student' | 'teacher'; cent
       .filter((g) => (role === 'student' ? g.studentIds.includes(u.id) : g.teacherId === u.id))
       .map((g) => g.name);
 
-  const shown = users.data?.filter((u) => `${u.fullName} ${u.login}`.toLowerCase().includes(search.toLowerCase())) ?? [];
+  const shown = users.data?.filter((u) => `${u.fullName} ${u.login} ${u.phone ?? ''}`.toLowerCase().includes(search.toLowerCase())) ?? [];
 
   return (
     <>
@@ -63,7 +63,7 @@ export function People({ role, centerCode }: { role: 'student' | 'teacher'; cent
                 <tbody>
                   {shown.map((u) => (
                     <tr key={u.id}>
-                      <td><Person name={u.fullName} sub={u.login} href={role === 'student' ? `#/student/${u.id}` : undefined} /></td>
+                      <td>{u.phone && <div className="muted">{u.phone}</div>}<Person name={u.fullName} sub={u.login} href={role === 'student' ? `#/student/${u.id}` : undefined} /></td>
                       <td><PasswordCell key={version} url={`/users/${u.id}/password`} /></td>
                       <td>{groupNames(u).map((n) => <Badge key={n}>{n}</Badge>)}{groupNames(u).length === 0 && <span className="muted">—</span>}</td>
                       <td>{u.isActive ? <Badge tone="green">Faol</Badge> : <Badge tone="red">Bloklangan</Badge>}</td>
@@ -90,6 +90,7 @@ export function People({ role, centerCode }: { role: 'student' | 'teacher'; cent
             done(`Qo'shildi. Kirish uchun login: ${created.login}`);
           }}>
             <AccountFields />
+            {role === 'student' && <Field label="Telefon raqami" name="phone" type="tel" placeholder="+998901234567" required maxLength={25} />}
           </Form>
         </Modal>
       )}
@@ -111,10 +112,11 @@ export function People({ role, centerCode }: { role: 'student' | 'teacher'; cent
       {dialog?.kind === 'rename' && (
         <Modal title="Ismni o'zgartirish" onClose={close}>
           <Form submit="Saqlash" onSubmit={async (v) => {
-            await api('PATCH', `/users/${dialog.user.id}`, { fullName: v.fullName });
+            await api('PATCH', `/users/${dialog.user.id}`, { fullName: v.fullName, ...(role === 'student' ? { phone: v.phone?.trim() || null } : {}) });
             done('Saqlandi.');
           }}>
             <Field label="To'liq ism" name="fullName" required maxLength={120} defaultValue={dialog.user.fullName} />
+            {role === 'student' && <Field label="Telefon raqami" name="phone" type="tel" placeholder="+998901234567" defaultValue={dialog.user.phone ?? ''} maxLength={25} />}
           </Form>
         </Modal>
       )}

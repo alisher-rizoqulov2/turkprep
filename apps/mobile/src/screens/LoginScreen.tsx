@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { TokensDto } from '../../../../packages/shared/src';
 import { ApiError, api, canChooseServer, saveTokens } from '../api';
 import * as storage from '../storage';
+import { TelegramAccess } from './TelegramAccess';
 import { LoginSupport } from './LoginSupport';
 import { Icon } from '../components';
 import { useServerField } from '../ServerField';
@@ -18,6 +19,13 @@ export function LoginScreen({ onDone }: { onDone: () => Promise<void> }) {
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const server = useServerField();
+  const [bot, setBot] = useState<string | null>(null);
+  const [telegram, setTelegram] = useState(false);
+  const [passwordSaved, setPasswordSaved] = useState(false);
+
+  useEffect(() => {
+    void api<{ username: string | null }>('GET', '/auth/telegram/config').then((value) => setBot(value.username)).catch(() => {});
+  }, []);
   const [support, setSupport] = useState(false);
   const [loginFailed, setLoginFailed] = useState(false);
   const [unread, setUnread] = useState(false);
@@ -52,6 +60,15 @@ export function LoginScreen({ onDone }: { onDone: () => Promise<void> }) {
     await onDone();
   }
 
+  if (telegram && bot) {
+    return <TelegramAccess username={bot} onBack={() => setTelegram(false)} onDone={(name) => {
+      setLogin(name);
+      setPassword('');
+      setPasswordSaved(true);
+      setTelegram(false);
+    }} />;
+  }
+
   if (support) {
     return <LoginSupport login={login} token={token} onToken={async (value) => {
       await storage.setItemAsync(SUPPORT_KEY, value);
@@ -82,7 +99,9 @@ export function LoginScreen({ onDone }: { onDone: () => Promise<void> }) {
             <Icon name={visible ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
           </Pressable>
         </View>
+        {passwordSaved && <Text style={styles.description}>Parol saqlandi. Yangi parol bilan kiring.</Text>}
         <ActionButton title="Kirish" onPress={signIn} />
+        {bot && <ActionButton secondary title="Telegram orqali faollashtirish / parolni tiklash" onPress={async () => setTelegram(true)} />}
         {(loginFailed || token) && <ActionButton
           secondary title={token ? 'Markaz bilan suhbat' : 'Markaz adminiga yozish'}
           onPress={async () => { if (canChooseServer) await server.apply(); setSupport(true); }}

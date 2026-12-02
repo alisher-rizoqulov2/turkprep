@@ -29,6 +29,7 @@ export interface CenterDto {
 }
 
 export interface UserDto {
+  phone?: string | null;
   id: string;
   login: string;
   fullName: string;

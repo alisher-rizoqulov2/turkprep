@@ -270,3 +270,43 @@ describe('Markaz xabarlari', () => {
     expect((await notices()).body).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'due:' + upcoming, read: true })]));
   });
 });
+describe('Telegram hisobni tiklash', () => {
+  const path = '/auth/telegram';
+  const env = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_WEBHOOK_SECRET', 'TELEGRAM_BOT_USERNAME'] as const;
+  const previous = env.map((key) => process.env[key]);
+  beforeAll(() => {
+    process.env.TELEGRAM_BOT_TOKEN = 'test-only';
+    process.env.TELEGRAM_WEBHOOK_SECRET = 'test-only-webhook-secret';
+    process.env.TELEGRAM_BOT_USERNAME = 'TurkPrepTestBot';
+  });
+  afterAll(() => {
+    env.forEach((key, i) => { if (previous[i] === undefined) delete process.env[key]; else process.env[key] = previous[i]; });
+  });
+
+  it('tasdiqlangan Telegram kontakti eski login uchun bir martalik kod oladi', async () => {
+    const phone = '+998901234567';
+    await http().patch('/users/' + id.student).auth(t.alpha, { type: 'bearer' }).send({ phone: '+998 (90) 123-45-67' }).expect(200);
+    const telegram = jest.spyOn(global, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+    try {
+      const update = (contactId: number) => ({
+        message: { from: { id: 11 }, chat: { type: 'private', id: 11 }, contact: { user_id: contactId, phone_number: phone } },
+      });
+      const webhook = () => http().post(path + '/webhook').set('x-telegram-bot-api-secret-token', process.env.TELEGRAM_WEBHOOK_SECRET!);
+      await http().post(path + '/webhook').send(update(11)).expect(403);
+      await webhook().send(update(12)).expect(200);
+      expect(String(telegram.mock.calls[0][1]?.body)).not.toContain('Kod:');
+      await webhook().send(update(11)).expect(200);
+      const sent = JSON.parse(String(telegram.mock.calls[1][1]?.body)).text as string;
+      expect(sent).toContain('Login: alpha.ali');
+      const code = /Kod: ([a-f0-9]{32})/.exec(sent)?.[1];
+      expect(code).toBeDefined();
+      const password = randomBytes(16).toString('base64url');
+      await http().post(path + '/redeem').send({ code, password }).expect(200, { login: 'alpha.ali' });
+      await http().post(path + '/redeem').send({ code, password }).expect(401);
+      await auth(t.student).get('/auth/me').expect(401);
+      await http().post('/auth/login').send({ login: 'alpha.ali', password, client: 'mobile' }).expect(200);
+    } finally {
+      telegram.mockRestore();
+    }
+  });
+});
